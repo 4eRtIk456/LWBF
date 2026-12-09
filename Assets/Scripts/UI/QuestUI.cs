@@ -14,15 +14,27 @@ public class QuestUI : MonoBehaviour
     [Header("Journal")]
     [SerializeField] private GameObject _journalPanel;
     [SerializeField] private TMP_Text _journalText;
+    [SerializeField] private Animator _journalAnimator;
+    [SerializeField] private AnimationClip _openingClip;
+    [SerializeField] private AnimationClip _closingClip;
+    [SerializeField] private CanvasGroup _journalTextCanvasGroup;
+    [SerializeField] private float _textFadeDuration = 0.35f;
+
+    [Header("Animation States")]
+    [SerializeField] private string _openingStateName = "QuestOpening";
+    [SerializeField] private string _closingStateName = "QuestClosing";
 
     private static QuestStage? _acknowledgedQuestStage;
 
     private Vector2 _notificationPosition;
-    private Coroutine _slideCoroutine;
+    private Coroutine _notificationCoroutine;
+    private Coroutine _journalCoroutine;
+
     private QuestStage _lastQuestStage = QuestStage.Intro;
     private PhoebeMovement _playerMovement;
     private bool _wasMovementEnabled;
     private bool _journalOpen;
+    private bool _journalAnimating;
 
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -35,10 +47,13 @@ public class QuestUI : MonoBehaviour
     {
         if (_questNotification == null ||
             _journalPanel == null ||
-            _journalText == null)
+            _journalText == null ||
+            _journalAnimator == null ||
+            _openingClip == null ||
+            _closingClip == null)
         {
             Debug.LogError(
-                "QuestUI: Missing references!",
+                "QuestUI: Missing references in Inspector!",
                 this
             );
 
@@ -50,7 +65,10 @@ public class QuestUI : MonoBehaviour
             _questNotification.anchoredPosition;
 
         _questNotification.gameObject.SetActive(false);
+        _journalText.gameObject.SetActive(false);
         _journalPanel.SetActive(false);
+        _journalTextCanvasGroup.alpha = 0f;
+
     }
 
     private void OnEnable()
@@ -63,11 +81,30 @@ public class QuestUI : MonoBehaviour
     {
         GameState.OnStateChanged -= RefreshQuest;
 
-        if (_slideCoroutine != null)
+        if (_notificationCoroutine != null)
         {
-            StopCoroutine(_slideCoroutine);
-            _slideCoroutine = null;
+            StopCoroutine(_notificationCoroutine);
+            _notificationCoroutine = null;
         }
+
+        if (_journalCoroutine != null)
+        {
+            StopCoroutine(_journalCoroutine);
+            _journalCoroutine = null;
+        }
+
+        if (_journalText != null)
+        {
+            _journalText.gameObject.SetActive(false);
+        }
+
+        if (_journalPanel != null)
+        {
+            _journalPanel.SetActive(false);
+        }
+
+        _journalOpen = false;
+        _journalAnimating = false;
 
         RestorePlayerMovement();
     }
@@ -75,27 +112,46 @@ public class QuestUI : MonoBehaviour
     private void Update()
     {
         if (Keyboard.current == null)
-            return;
-
-        bool qPressed = Keyboard.current.qKey.wasPressedThisFrame;
-        bool escapePressed =
-            Keyboard.current.escapeKey.wasPressedThisFrame;
-
-        if (_journalOpen && (qPressed || escapePressed))
         {
-            CloseJournal();
             return;
         }
 
-        if (!qPressed || _journalOpen)
+        bool qPressed =
+            Keyboard.current.qKey.wasPressedThisFrame;
+
+        bool escapePressed =
+            Keyboard.current.escapeKey.wasPressedThisFrame;
+
+        if (_journalAnimating)
+        {
             return;
+        }
+
+        if (_journalOpen)
+        {
+            if (qPressed || escapePressed)
+            {
+                CloseJournal();
+            }
+
+            return;
+        }
+
+        if (!qPressed)
+        {
+            return;
+        }
 
         if (!GameState.HasFinishedMorningIntro)
+        {
             return;
+        }
 
         if (DialogueManager.Instance != null &&
             DialogueManager.Instance.IsOpen)
+        {
             return;
+        }
 
         OpenJournal();
     }
@@ -103,7 +159,9 @@ public class QuestUI : MonoBehaviour
     private void RefreshQuest()
     {
         if (_journalText == null)
+        {
             return;
+        }
 
         UpdateJournalText();
 
@@ -117,7 +175,9 @@ public class QuestUI : MonoBehaviour
         }
 
         if (currentStage == _lastQuestStage)
+        {
             return;
+        }
 
         _lastQuestStage = currentStage;
 
@@ -132,22 +192,23 @@ public class QuestUI : MonoBehaviour
 
     private void ShowNotification()
     {
-        if (_slideCoroutine != null)
+        if (_notificationCoroutine != null)
         {
-            StopCoroutine(_slideCoroutine);
-            _slideCoroutine = null;
+            StopCoroutine(_notificationCoroutine);
         }
 
         _questNotification.gameObject.SetActive(true);
-        _slideCoroutine = StartCoroutine(SlideNotification());
+
+        _notificationCoroutine =
+            StartCoroutine(SlideNotification());
     }
 
     private void HideNotification()
     {
-        if (_slideCoroutine != null)
+        if (_notificationCoroutine != null)
         {
-            StopCoroutine(_slideCoroutine);
-            _slideCoroutine = null;
+            StopCoroutine(_notificationCoroutine);
+            _notificationCoroutine = null;
         }
 
         _questNotification.gameObject.SetActive(false);
@@ -168,15 +229,13 @@ public class QuestUI : MonoBehaviour
         _questNotification.anchoredPosition = startPosition;
 
         float elapsed = 0f;
+        float duration = Mathf.Max(_slideDuration, 0.01f);
 
-        while (elapsed < _slideDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
 
-            float t = Mathf.Clamp01(
-                elapsed / Mathf.Max(_slideDuration, 0.01f)
-            );
-
+            float t = Mathf.Clamp01(elapsed / duration);
             t = t * t * (3f - 2f * t);
 
             _questNotification.anchoredPosition =
@@ -192,17 +251,22 @@ public class QuestUI : MonoBehaviour
         _questNotification.anchoredPosition =
             _notificationPosition;
 
-        _slideCoroutine = null;
+        _notificationCoroutine = null;
     }
 
     private void OpenJournal()
     {
-        if (_journalOpen)
+        if (_journalOpen || _journalAnimating)
+        {
             return;
+        }
+
+        _journalOpen = true;
+        _journalAnimating = true;
 
         _acknowledgedQuestStage = GameState.CurrentQuest;
-        HideNotification();
 
+        HideNotification();
         UpdateJournalText();
 
         _playerMovement =
@@ -214,17 +278,64 @@ public class QuestUI : MonoBehaviour
             _playerMovement.enabled = false;
         }
 
+        _journalText.gameObject.SetActive(false);
         _journalPanel.SetActive(true);
-        _journalOpen = true;
+
+        _journalAnimator.Play(
+            _openingStateName,
+            0,
+            0f
+        );
+
+        _journalAnimator.Update(0f);
+
+        _journalCoroutine =
+            StartCoroutine(WaitForOpening());
+    }
+
+    private IEnumerator WaitForOpening()
+    {
+        yield return new WaitForSecondsRealtime(
+            _openingClip.length
+        );
+
+        _journalTextCanvasGroup.alpha = 0f;
+        _journalText.gameObject.SetActive(true);
+
+        yield return StartCoroutine(FadeJournalText(0f, 1f));
+
+        _journalAnimating = false;
+        _journalCoroutine = null;
     }
 
     private void CloseJournal()
     {
-        if (!_journalOpen)
+        if (!_journalOpen || _journalAnimating)
+        {
             return;
+        }
 
         _journalOpen = false;
+        _journalAnimating = true;
+
+        if (_journalCoroutine != null)
+        {
+            StopCoroutine(_journalCoroutine);
+        }
+
+        _journalCoroutine = StartCoroutine(CloseJournalSequence());
+    }
+
+    private IEnumerator WaitForClosing()
+    {
+        yield return new WaitForSecondsRealtime(
+            _closingClip.length
+        );
+
         _journalPanel.SetActive(false);
+
+        _journalAnimating = false;
+        _journalCoroutine = null;
 
         RestorePlayerMovement();
     }
@@ -233,7 +344,9 @@ public class QuestUI : MonoBehaviour
     {
         if (_playerMovement != null)
         {
-            _playerMovement.enabled = _wasMovementEnabled;
+            _playerMovement.enabled =
+                _wasMovementEnabled;
+
             _playerMovement = null;
         }
     }
@@ -271,24 +384,21 @@ public class QuestUI : MonoBehaviour
 
         if (GameState.HasLantern)
         {
-            text.AppendLine();
-            text.AppendLine("Ingredients:");
-
             AddQuest(
                 text,
-                "First ingredient",
+                "Find Lunar Leaf",
                 GameState.HasFirstIngredient
             );
 
             AddQuest(
                 text,
-                "Second ingredient",
+                "Find 2nd Ingredient",
                 GameState.HasSecondIngredient
             );
 
             AddQuest(
                 text,
-                "Third ingredient",
+                "Find 3rd Ingredient",
                 GameState.HasThirdIngredient
             );
         }
@@ -326,5 +436,53 @@ public class QuestUI : MonoBehaviour
                 "[ ] " + description
             );
         }
+    }
+
+
+    private IEnumerator CloseJournalSequence()
+    {
+        yield return StartCoroutine(FadeJournalText(1f, 0f));
+
+        _journalText.gameObject.SetActive(false);
+
+        _journalAnimator.Play(
+            _closingStateName,
+            0,
+            0f
+        );
+
+        _journalAnimator.Update(0f);
+
+        yield return new WaitForSecondsRealtime(
+            _closingClip.length
+        );
+
+        _journalPanel.SetActive(false);
+
+        _journalAnimating = false;
+        _journalCoroutine = null;
+
+        RestorePlayerMovement();
+    }
+
+    private IEnumerator FadeJournalText(float startAlpha, float endAlpha)
+    {
+        float elapsed = 0f;
+        float duration = Mathf.Max(_textFadeDuration, 0.01f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            float t = Mathf.Clamp01(elapsed / duration);
+            t = t * t * (3f - 2f * t);
+
+            _journalTextCanvasGroup.alpha =
+                Mathf.Lerp(startAlpha, endAlpha, t);
+
+            yield return null;
+        }
+
+        _journalTextCanvasGroup.alpha = endAlpha;
     }
 }

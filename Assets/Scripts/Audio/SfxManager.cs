@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
@@ -16,6 +15,9 @@ public class SfxManager : MonoBehaviour
 
     [Header("Ghost")]
     [SerializeField] private AudioClip _ivyGhost;
+    [SerializeField] private AudioClip _ivyTransformationBackground;
+    [SerializeField] private AudioClip _ivyBloodSplatter;
+    [SerializeField] private AudioClip _phoebeHeartbeat;
 
     private AudioSource _audioSource;
 
@@ -60,6 +62,21 @@ public class SfxManager : MonoBehaviour
     public void PlayIvyGhost()
     {
         Play(_ivyGhost);
+    }
+
+    public void PlayIvyTransformationBackground()
+    {
+        Play(_ivyTransformationBackground);
+    }
+
+    public void PlayIvyBloodSplatter()
+    {
+        Play(_ivyBloodSplatter);
+    }
+
+    public void PlayPhoebeHeartbeat()
+    {
+        Play(_phoebeHeartbeat);
     }
 
     private void Play(AudioClip clip)

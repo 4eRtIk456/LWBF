@@ -146,4 +146,7 @@ MonoBehaviour:
   _mailboxClose: {fileID: 8300000, guid: 584a658046f74804fa3005821c7d795a, type: 3}
   _doorEnter: {fileID: 8300000, guid: 6f301b628e8eef143bd88481d972d05c, type: 3}
   _doorExit: {fileID: 8300000, guid: 6f301b628e8eef143bd88481d972d05c, type: 3}
-  _ivyGhost: {fileID: 8300000, guid: 77e7c890cac152a46801cdcd6ac81353, type: 3}
+  _ivyGhost: {fileID: 8300000, guid: 4e3f3c98cc5c9416fbf155cb157bef5f, type: 3}
+  _ivyTransformationBackground: {fileID: 8300000, guid: 18afbd2d1da1443f8ac2ed19082f33b4, type: 3}
+  _ivyBloodSplatter: {fileID: 8300000, guid: c210fc178f5df47b7b52d9117b271127, type: 3}
+  _phoebeHeartbeat: {fileID: 8300000, guid: d48ee4177162c43f38322ae64989099f, type: 3}

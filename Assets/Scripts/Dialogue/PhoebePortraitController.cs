@@ -11,7 +11,8 @@ public enum PhoebeExpression
     Happy,
     Angry,
     Shocked,
-    Yawn
+    Yawn,
+    SeriousClosed
 }
 
 public class PhoebePortraitController : MonoBehaviour
@@ -113,8 +114,11 @@ public class PhoebePortraitController : MonoBehaviour
 
             yield return new WaitForSecondsRealtime(delay);
 
-            if (_currentExpression == PhoebeExpression.Yawn)
+            if (_currentExpression == PhoebeExpression.Yawn || 
+            _currentExpression == PhoebeExpression.SeriousClosed)
+            {
                 continue;
+            }
 
             Sprite closedSprite = GetClosedSprite();
 
@@ -164,6 +168,10 @@ public class PhoebePortraitController : MonoBehaviour
 
             case PhoebeExpression.Yawn:
                 _portraitImage.sprite = _yawn;
+                break;
+
+            case PhoebeExpression.SeriousClosed:
+                _portraitImage.sprite = _seriousClosed;
                 break;
         }
     }

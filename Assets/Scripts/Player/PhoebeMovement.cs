@@ -111,6 +111,22 @@ public class PhoebeMovement : MonoBehaviour
         );
     }
 
+    private void OnDisable()
+    {
+        movement = Vector2.zero;
+        previousInput = Vector2.zero;
+
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        if (!isLanternAnimating)
+        {
+            UpdateAnimation();
+        }
+    }
+
     private void UpdateAnimation()
     {
         if (animator == null)
