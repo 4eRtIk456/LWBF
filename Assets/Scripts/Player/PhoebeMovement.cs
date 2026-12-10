@@ -1,158 +1,178 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Serialization;
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(PlayerInput))]
 public class PhoebeMovement : MonoBehaviour
 {
+    
     [Header("Movement")]
-    [SerializeField] private float moveSpeed = 7f;
+    [FormerlySerializedAs("moveSpeed")]
+    [SerializeField] private float _moveSpeed = 7f;
 
     [Header("Lantern")]
-    [SerializeField] private AnimationClip takeOutClip;
-    [SerializeField] private AnimationClip takeInClip;
-    [SerializeField] private Light2D lanternLight;
-    [SerializeField] private float maxLightIntensity = 0.8f;
-    [SerializeField] private float lightFadeDuration = 0.5f;
+    [FormerlySerializedAs("takeOutClip")]
+    [SerializeField] private AnimationClip _takeOutClip;
 
-    private Rigidbody2D rb;
-    private PlayerInput playerInput;
-    private InputAction moveAction;
-    private InputAction lanternAction;
-    private Animator animator;
+    [FormerlySerializedAs("takeInClip")]
+    [SerializeField] private AnimationClip _takeInClip;
 
-    private Vector2 movement;
-    private Vector2 previousInput;
-    private bool preferHorizontal = false;
+    [FormerlySerializedAs("lanternLight")]
+    [SerializeField] private Light2D _lanternLight;
 
-    private string facingDirection = "Down";
-    private string currentAnimation = "";
+    [FormerlySerializedAs("maxLightIntensity")]
+    [SerializeField] private float _maxLightIntensity = 0.8f;
 
-    private bool hasLantern = false;
-    private bool isLanternAnimating = false;
+    [FormerlySerializedAs("lightFadeDuration")]
+    [SerializeField] private float _lightFadeDuration = 0.5f;
+
+
+    private Rigidbody2D _rb;
+    private PlayerInput _playerInput;
+    private InputAction _moveAction;
+    private InputAction _lanternAction;
+    private Animator _animator;
+
+    private Vector2 _movement;
+    private Vector2 _previousInput;
+    private bool _preferHorizontal;
+
+    private string _facingDirection = "Down";
+    private string _currentAnimation = "";
+
+    private bool _hasLantern;
+    private bool _isLanternAnimating;
+    private bool _movementLocked;
+
+    public bool IsLanternEquipped => _hasLantern && !_isLanternAnimating;
+    public bool IsMovementLocked => _movementLocked;
+    public string FacingDirection => _facingDirection;
 
     private void Awake()
     {
-        rb = GetComponent<Rigidbody2D>();
-        playerInput = GetComponent<PlayerInput>();
-        animator = GetComponent<Animator>();
+        _rb = GetComponent<Rigidbody2D>();
+        _playerInput = GetComponent<PlayerInput>();
+        _animator = GetComponent<Animator>();
 
-        moveAction = playerInput.actions.FindAction("Move");
-        lanternAction = playerInput.actions.FindAction("Lantern");
+        _moveAction = _playerInput.actions.FindAction("Move");
+        _lanternAction = _playerInput.actions.FindAction("Lantern");
 
-        if (moveAction == null || lanternAction == null)
+        if (_moveAction == null || _lanternAction == null)
         {
-            Debug.LogError(
-                "Move or Lantern action is missing!",
-                this
-            );
-
+            Debug.LogError("Move or Lantern action is missing!", this);
             enabled = false;
             return;
         }
 
-        if (lanternLight != null)
+        if (_lanternLight != null)
         {
-            lanternLight.gameObject.SetActive(true);
-            lanternLight.intensity = 0f;
+            _lanternLight.intensity = 0f;
+            _lanternLight.enabled = false;
         }
     }
 
     private void Update()
     {
-        if (lanternAction.WasPressedThisFrame())
+        if (_lanternAction.WasPressedThisFrame() && !_movementLocked)
         {
             ToggleLantern();
         }
 
-        if (isLanternAnimating)
+        if (_isLanternAnimating || _movementLocked)
         {
-            movement = Vector2.zero;
-            previousInput = Vector2.zero;
+            _movement = Vector2.zero;
+            _previousInput = Vector2.zero;
+            UpdateAnimation();
             return;
         }
 
-        Vector2 input = moveAction.ReadValue<Vector2>();
+        Vector2 input = _moveAction.ReadValue<Vector2>();
 
-        if (input.x != 0 && previousInput.x == 0)
+        if (input.x != 0 && _previousInput.x == 0)
         {
-            preferHorizontal = true;
+            _preferHorizontal = true;
         }
 
-        if (input.y != 0 && previousInput.y == 0)
+        if (input.y != 0 && _previousInput.y == 0)
         {
-            preferHorizontal = false;
+            _preferHorizontal = false;
         }
 
-        movement = input;
+        _movement = input;
 
         if (input.x != 0 && input.y != 0)
         {
-            if (preferHorizontal)
-                movement.y = 0;
+            if (_preferHorizontal)
+                _movement.y = 0;
             else
-                movement.x = 0;
+                _movement.x = 0;
         }
 
-        movement = Vector2.ClampMagnitude(movement, 1f);
-        previousInput = input;
+        _movement = Vector2.ClampMagnitude(_movement, 1f);
+        _previousInput = input;
 
         UpdateAnimation();
     }
 
     private void FixedUpdate()
     {
-        rb.MovePosition(
-            rb.position +
-            movement * moveSpeed * Time.fixedDeltaTime
-        );
+        _rb.MovePosition(_rb.position + _movement * _moveSpeed * Time.fixedDeltaTime);
     }
 
     private void OnDisable()
     {
-        movement = Vector2.zero;
-        previousInput = Vector2.zero;
+        _movement = Vector2.zero;
+        _previousInput = Vector2.zero;
 
-        if (rb != null)
+        if (_rb != null)
         {
-            rb.linearVelocity = Vector2.zero;
+            _rb.linearVelocity = Vector2.zero;
         }
 
-        if (!isLanternAnimating)
+        if (!_isLanternAnimating)
         {
             UpdateAnimation();
         }
     }
 
+    public void SetMovementLocked(bool isLocked)
+    {
+        _movementLocked = isLocked;
+        _movement = Vector2.zero;
+        _previousInput = Vector2.zero;
+
+        if (_rb != null)
+        {
+            _rb.linearVelocity = Vector2.zero;
+        }
+
+        UpdateAnimation();
+    }
+
     private void UpdateAnimation()
     {
-        if (animator == null)
+        if (_animator == null)
             return;
 
-        if (movement.sqrMagnitude > 0.001f)
+        if (_movement.sqrMagnitude > 0.001f)
         {
-            if (Mathf.Abs(movement.x) > Mathf.Abs(movement.y))
+            if (Mathf.Abs(_movement.x) > Mathf.Abs(_movement.y))
             {
-                facingDirection =
-                    movement.x > 0 ? "Right" : "Left";
+                _facingDirection = _movement.x > 0 ? "Right" : "Left";
             }
             else
             {
-                facingDirection =
-                    movement.y > 0 ? "Up" : "Down";
+                _facingDirection = _movement.y > 0 ? "Up" : "Down";
             }
         }
 
-        string prefix = hasLantern ? "Lantern_" : "";
+        string prefix = _hasLantern ? "Lantern_" : "";
+        string state = _movement.sqrMagnitude > 0.001f ? "Walk_" : "Idle_";
 
-        string state = movement.sqrMagnitude > 0.001f
-            ? "Walk_"
-            : "Idle_";
-
-        PlayAnimation(prefix + state + facingDirection);
+        PlayAnimation(prefix + state + _facingDirection);
     }
 
     private void ToggleLantern()
@@ -160,10 +180,10 @@ public class PhoebeMovement : MonoBehaviour
         if (!GameState.HasLantern)
             return;
 
-        if (isLanternAnimating)
+        if (_isLanternAnimating)
             return;
 
-        if (!hasLantern)
+        if (!_hasLantern)
         {
             StartCoroutine(TakeOutLantern());
         }
@@ -175,83 +195,70 @@ public class PhoebeMovement : MonoBehaviour
 
     private IEnumerator TakeOutLantern()
     {
-        isLanternAnimating = true;
-        movement = Vector2.zero;
-        previousInput = Vector2.zero;
+        _isLanternAnimating = true;
+        _movement = Vector2.zero;
+        _previousInput = Vector2.zero;
 
         PlayAnimation("TakeOut_Down");
 
-        float duration = takeOutClip != null
-            ? takeOutClip.length
-            : 0.5f;
+        float duration = _takeOutClip != null ? _takeOutClip.length : 0.5f;
 
-        float fadeDuration = Mathf.Min(
-            Mathf.Max(lightFadeDuration, 0f),
-            duration
-        );
-
-        float waitTime = Mathf.Max(
-            0f,
-            duration - fadeDuration
-        );
+        float fadeDuration = Mathf.Min(Mathf.Max(_lightFadeDuration, 0f), duration);
+        float waitTime = Mathf.Max(0f, duration - fadeDuration);
 
         if (waitTime > 0f)
             yield return new WaitForSeconds(waitTime);
 
+        if (_lanternLight != null)
+        {
+            _lanternLight.enabled = true;
+        }
+
         yield return StartCoroutine(
-            FadeLight(maxLightIntensity, fadeDuration)
+            FadeLight(_maxLightIntensity, fadeDuration)
         );
 
-        hasLantern = true;
-        isLanternAnimating = false;
-        currentAnimation = "";
+        _hasLantern = true;
+        _isLanternAnimating = false;
+        _currentAnimation = "";
 
         UpdateAnimation();
     }
 
     private IEnumerator TakeInLantern()
     {
-        isLanternAnimating = true;
-        movement = Vector2.zero;
-        previousInput = Vector2.zero;
+        _isLanternAnimating = true;
+        _movement = Vector2.zero;
+        _previousInput = Vector2.zero;
 
         PlayAnimation("TakeIn_Down");
 
-        float duration = takeInClip != null
-            ? takeInClip.length
-            : 0.5f;
+        float duration = _takeInClip != null ? _takeInClip.length : 0.5f;
 
-        float fadeDuration = Mathf.Min(
-            Mathf.Max(lightFadeDuration, 0f),
-            duration
-        );
+        float fadeDuration = Mathf.Min(Mathf.Max(_lightFadeDuration, 0f), duration);
 
-        yield return StartCoroutine(
-            FadeLight(0f, fadeDuration)
-        );
+        yield return StartCoroutine(FadeLight(0f, fadeDuration));
 
-        float remainingTime = Mathf.Max(
-            0f,
-            duration - fadeDuration
-        );
+        if (_lanternLight != null)
+        {
+            _lanternLight.enabled = false;
+        }
+
+        float remainingTime = Mathf.Max(0f, duration - fadeDuration);
 
         if (remainingTime > 0f)
-            yield return new WaitForSeconds(
-                remainingTime
-            );
+            yield return new WaitForSeconds(remainingTime);
 
-        hasLantern = false;
-        isLanternAnimating = false;
-        currentAnimation = "";
+        _hasLantern = false;
+        _isLanternAnimating = false;
+        _currentAnimation = "";
 
         UpdateAnimation();
     }
 
-    private IEnumerator FadeLight(
-        float targetIntensity,
-        float duration)
+    private IEnumerator FadeLight(float targetIntensity, float duration)
     {
-        if (lanternLight == null)
+        if (_lanternLight == null)
         {
             if (duration > 0f)
                 yield return new WaitForSeconds(duration);
@@ -259,11 +266,11 @@ public class PhoebeMovement : MonoBehaviour
             yield break;
         }
 
-        float startIntensity = lanternLight.intensity;
+        float startIntensity = _lanternLight.intensity;
 
         if (duration <= 0f)
         {
-            lanternLight.intensity = targetIntensity;
+            _lanternLight.intensity = targetIntensity;
             yield break;
         }
 
@@ -276,27 +283,23 @@ public class PhoebeMovement : MonoBehaviour
             float t = Mathf.Clamp01(elapsed / duration);
             t = t * t * (3f - 2f * t);
 
-            lanternLight.intensity = Mathf.Lerp(
-                startIntensity,
-                targetIntensity,
-                t
-            );
+            _lanternLight.intensity = Mathf.Lerp(startIntensity, targetIntensity, t);
 
             yield return null;
         }
 
-        lanternLight.intensity = targetIntensity;
+        _lanternLight.intensity = targetIntensity;
     }
 
     private void PlayAnimation(string animationName)
     {
-        if (animator == null)
+        if (_animator == null)
             return;
 
-        if (currentAnimation == animationName)
+        if (_currentAnimation == animationName)
             return;
 
-        animator.Play(animationName);
-        currentAnimation = animationName;
+        _animator.Play(animationName);
+        _currentAnimation = animationName;
     }
 }

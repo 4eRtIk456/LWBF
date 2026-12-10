@@ -95,17 +95,6 @@
                 },
                 {
                     "name": "",
-                    "id": "bac90350-76d7-4dbb-89a5-edce098e6a9a",
-                    "path": "<Mouse>/leftButton",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Lantern",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "1b4fbec4-a7cb-44a8-9115-3318585134e1",
                     "path": "<Keyboard>/f",
                     "interactions": "",
