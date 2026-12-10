@@ -1,14 +1,13 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.Serialization;
+using UnityEngine.Rendering.Universal;
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(PlayerInput))]
 public class PhoebeMovement : MonoBehaviour
 {
-    
     [Header("Movement")]
     [FormerlySerializedAs("moveSpeed")]
     [SerializeField] private float _moveSpeed = 7f;
@@ -16,19 +15,14 @@ public class PhoebeMovement : MonoBehaviour
     [Header("Lantern")]
     [FormerlySerializedAs("takeOutClip")]
     [SerializeField] private AnimationClip _takeOutClip;
-
     [FormerlySerializedAs("takeInClip")]
     [SerializeField] private AnimationClip _takeInClip;
-
     [FormerlySerializedAs("lanternLight")]
     [SerializeField] private Light2D _lanternLight;
-
     [FormerlySerializedAs("maxLightIntensity")]
     [SerializeField] private float _maxLightIntensity = 0.8f;
-
     [FormerlySerializedAs("lightFadeDuration")]
     [SerializeField] private float _lightFadeDuration = 0.5f;
-
 
     private Rigidbody2D _rb;
     private PlayerInput _playerInput;
@@ -238,7 +232,7 @@ public class PhoebeMovement : MonoBehaviour
         float fadeDuration = Mathf.Min(Mathf.Max(_lightFadeDuration, 0f), duration);
 
         yield return StartCoroutine(FadeLight(0f, fadeDuration));
-
+        
         if (_lanternLight != null)
         {
             _lanternLight.enabled = false;

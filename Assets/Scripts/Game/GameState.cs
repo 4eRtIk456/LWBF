@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum QuestStage
@@ -23,6 +24,15 @@ public static class GameState
     public static bool HasFirstIngredient { get; private set; }
     public static bool HasSecondIngredient { get; private set; }
     public static bool HasThirdIngredient { get; private set; }
+
+    private static readonly HashSet<int> _collectedGhostMushrooms = new HashSet<int>();
+
+    public static int GhostMushroomCount => _collectedGhostMushrooms.Count;
+
+    public static bool HasGhostMushroom(int id)
+    {
+        return _collectedGhostMushrooms.Contains(id);
+    }
 
     public static int IngredientCount
     {
@@ -60,6 +70,7 @@ public static class GameState
         HasFirstIngredient = false;
         HasSecondIngredient = false;
         HasThirdIngredient = false;
+        _collectedGhostMushrooms.Clear();
 
         CurrentQuest = QuestStage.Intro;
 
@@ -118,6 +129,22 @@ public static class GameState
 
         HasSecondIngredient = true;
         UpdateQuest();
+    }
+
+    public static bool CollectGhostMushroom(int id)
+    {
+        if (id < 0 || id > 2 || !_collectedGhostMushrooms.Add(id))
+        {
+            return false;
+        }
+
+        if (_collectedGhostMushrooms.Count == 3)
+        {
+            HasSecondIngredient = true;
+        }
+
+        UpdateQuest();
+        return true;
     }
 
     public static void CollectThirdIngredient()
@@ -180,9 +207,14 @@ public static class GameState
                 return "Pick up the lantern";
 
             case QuestStage.FindFirstIngredient:
+                return "Find Lunar Leaf";
+
             case QuestStage.ExploreForest:
-                return "Collect ingredients (" +
-                    IngredientCount + "/3)";
+                if (!HasSecondIngredient)
+                {
+                    return "Collect Ghost Mushrooms (" + GhostMushroomCount + "/3)";
+                }
+                return "Find the 3rd ingredient";
 
             case QuestStage.BrewPotion:
                 return "Brew the potion";

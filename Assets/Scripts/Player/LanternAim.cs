@@ -7,6 +7,7 @@ public class LanternAim : MonoBehaviour
 {
     [Header("Player")]
     [SerializeField] private PhoebeMovement _phoebeMovement;
+    [SerializeField] private LanternEnergy _energy;
     [SerializeField] private SpriteRenderer _normalRenderer;
     [SerializeField] private SpriteRenderer _aimRenderer;
 
@@ -33,6 +34,7 @@ public class LanternAim : MonoBehaviour
 
     private bool _isAiming;
     private bool _startedOverUi;
+    private bool _mustReleaseAfterEmpty;
     private bool _normalRendererWasEnabled;
     private bool _normalLightWasEnabled;
 
@@ -51,6 +53,11 @@ public class LanternAim : MonoBehaviour
         if (_phoebeMovement == null)
         {
             _phoebeMovement = GetComponent<PhoebeMovement>();
+        }
+
+        if (_energy == null)
+        {
+            _energy = GetComponent<LanternEnergy>();
         }
 
         if (_gameCamera == null)
@@ -85,11 +92,20 @@ public class LanternAim : MonoBehaviour
         if (!Mouse.current.leftButton.isPressed)
         {
             _startedOverUi = false;
+            _mustReleaseAfterEmpty = false;
+        }
+
+        if (Mouse.current.leftButton.isPressed && _energy != null && !_energy.CanFocus)
+        {
+            _mustReleaseAfterEmpty = true;
         }
 
         bool canAim = Mouse.current.leftButton.isPressed &&
                       !_startedOverUi &&
+                      _phoebeMovement.isActiveAndEnabled &&
                       _phoebeMovement.IsLanternEquipped &&
+                      !_mustReleaseAfterEmpty &&
+                      (_energy == null || _energy.CanFocus) &&
                       Time.timeScale > 0f;
 
         if (DialogueManager.Instance != null && DialogueManager.Instance.IsOpen)
@@ -106,6 +122,11 @@ public class LanternAim : MonoBehaviour
         if (!_isAiming)
         {
             StartAiming();
+        }
+
+        if (!_isAiming)
+        {
+            return;
         }
 
         UpdateDirection();
@@ -198,8 +219,6 @@ public class LanternAim : MonoBehaviour
         if (direction.sqrMagnitude <= 0.0001f)
             return;
 
-        _aimDirection = direction.normalized;
-
         if (Mathf.Abs(direction.y) > Mathf.Abs(direction.x))
         {
             if (direction.y > 0f)
@@ -270,6 +289,8 @@ public class LanternAim : MonoBehaviour
 
         if (direction.sqrMagnitude <= 0.0001f)
             return;
+
+        _aimDirection = direction.normalized;
 
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         _focusedLight.transform.rotation = Quaternion.Euler(0f, 0f, angle + _lightAngleOffset);

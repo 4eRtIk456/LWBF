@@ -392,7 +392,7 @@ public class QuestUI : MonoBehaviour
 
             AddQuest(
                 text,
-                "Find 2nd Ingredient",
+                "Collect Ghost Mushrooms (" + GameState.GhostMushroomCount + "/3)",
                 GameState.HasSecondIngredient
             );
 
