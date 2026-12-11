@@ -21,6 +21,9 @@ public class GlassShard : MonoBehaviour
         if (_isCollected || !_playerNearby)
             return;
 
+        if (_encounter == null || !_encounter.CanCollectShard)
+            return;
+
         if (Keyboard.current != null &&
             Keyboard.current.eKey.wasPressedThisFrame)
         {

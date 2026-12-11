@@ -6,145 +6,424 @@ public class IvyZone31 : MonoBehaviour
     [Header("References")]
     [SerializeField] private Animator _animator;
     [SerializeField] private Transform _player;
+    [SerializeField] private Transform _playerVisual;
     [SerializeField] private Zone31Hiding _hiding;
+    [SerializeField] private Zone31Encounter _encounter;
+    [SerializeField] private Camera _gameCamera;
 
-    [Header("Movement")]
-    [SerializeField] private float _movementSpeed = 2.5f;
-    [SerializeField] private float _chaseDuration = 4f;
-    [SerializeField] private float _stoppingDistance = 1.2f;
+    [Header("Spawning")]
+    [SerializeField] private float _spawnOutsideDistance = 1.5f;
+
+    [Header("Chase")]
+    [SerializeField] private float _movementSpeed = 12f;
+    [SerializeField] private float _detectionDistance = 3.5f;
 
     [Header("Attack")]
-    [SerializeField] private float _attackDelay = 0.3f;
-    [SerializeField] private float _attackDuration = 0.2f;
-    [SerializeField] private float _attackRange = 1.2f;
-    [SerializeField] private float _damage = 25f;
+    [SerializeField] private float _attackPause = 0.4f;
+    [SerializeField] private float _dashDuration = 0.15f;
+    [SerializeField] private float _disappearDelay = 0.15f;
+
+    [Header("Phoebe Jump")]
+    [SerializeField] private float _jumpHeight = 0.25f;
+    [SerializeField] private float _jumpDuration = 0.3f;
 
     [Header("Searching")]
     [SerializeField] private float _searchDuration = 3f;
 
-    private Vector3 _startPosition;
     private string _currentAnimation;
 
-    private void Awake()
+    public Vector3 GetPlayerPosition()
     {
-        _startPosition = transform.position;
+        return _player != null
+            ? _player.position
+            : transform.position;
     }
 
-    public IEnumerator PlayEncounter()
+    public IEnumerator PlayEncounter(Vector3 lastKnownPosition)
     {
-        transform.position = _startPosition;
-        _currentAnimation = null;
-
-        gameObject.SetActive(true);
-
-        float elapsed = 0f;
-
-        while (elapsed < _chaseDuration)
+        if (_player == null || _hiding == null)
         {
-            MoveTowards(_player.position, _stoppingDistance);
+            Debug.LogError(
+                "IvyZone31: Player or Hiding is not assigned.",
+                this
+            );
 
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
-
-        if (_hiding.IsHiding)
-        {
-            yield return Search();
-        }
-        else
-        {
-            yield return Attack();
-        }
-
-        while (Vector3.Distance(transform.position, _startPosition) > 0.05f)
-        {
-            MoveTowards(_startPosition, 0f);
-            yield return null;
-        }
-
-        transform.position = _startPosition;
-
-        gameObject.SetActive(false);
-    }
-
-    private IEnumerator Search()
-    {
-        PlayAnimation("IvyGhost_Searching");
-
-        yield return new WaitForSeconds(_searchDuration);
-    }
-
-    private IEnumerator Attack()
-    {
-        while (Vector3.Distance(transform.position, _player.position)
-               > _stoppingDistance)
-        {
-            if (_hiding.IsHiding)
-            {
-                yield return Search();
-                yield break;
-            }
-
-            MoveTowards(_player.position, _stoppingDistance);
-
-            yield return null;
-        }
-
-        UpdateDirection(_player.position - transform.position);
-
-        yield return new WaitForSeconds(_attackDelay);
-
-        if (_hiding.IsHiding)
-        {
-            yield return Search();
             yield break;
         }
 
-        Vector3 start = transform.position;
-        Vector3 target = _player.position;
+        SpawnOutsideCamera();
 
-        target.z = start.z;
+        _currentAnimation = "";
 
-        UpdateDirection(target - start);
+        lastKnownPosition.z = transform.position.z;
+
+        while (true)
+        {
+            if (_hiding.IsHiding)
+            {
+                yield return StartCoroutine(
+                    Search(lastKnownPosition)
+                );
+
+                yield break;
+            }
+
+            lastKnownPosition = _player.position;
+            lastKnownPosition.z = transform.position.z;
+
+            float distance = Vector2.Distance(
+                transform.position,
+                _player.position
+            );
+
+            if (distance <= _detectionDistance)
+            {
+                bool attackSucceeded = false;
+
+                yield return StartCoroutine(
+                    Attack(result => attackSucceeded = result)
+                );
+
+                if (attackSucceeded)
+                    yield break;
+
+                continue;
+            }
+
+            MoveTowards(
+                _player.position,
+                _movementSpeed,
+                _detectionDistance
+            );
+
+            yield return null;
+        }
+    }
+
+    private void SpawnOutsideCamera()
+    {
+        Camera cameraToUse = _gameCamera != null
+            ? _gameCamera
+            : Camera.main;
+
+        if (cameraToUse == null)
+        {
+            transform.position = _player.position +
+                new Vector3(8f, 0f, 0f);
+
+            return;
+        }
+
+        Vector3 cameraPosition = cameraToUse.transform.position;
+        float currentZ = transform.position.z;
+
+        if (cameraToUse.orthographic)
+        {
+            float halfHeight = cameraToUse.orthographicSize;
+            float halfWidth = halfHeight * cameraToUse.aspect;
+
+            float offset = Mathf.Max(
+                0.1f,
+                _spawnOutsideDistance
+            );
+
+            float horizontalVariation = Mathf.Min(
+                3f,
+                halfWidth * 0.4f
+            );
+
+            float verticalVariation = Mathf.Min(
+                3f,
+                halfHeight * 0.4f
+            );
+
+            int side = Random.Range(0, 4);
+
+            float x = _player.position.x;
+            float y = _player.position.y;
+
+            switch (side)
+            {
+                case 0:
+                    x = cameraPosition.x - halfWidth - offset;
+                    y = Mathf.Clamp(
+                        _player.position.y +
+                        Random.Range(-verticalVariation, verticalVariation),
+                        cameraPosition.y - halfHeight,
+                        cameraPosition.y + halfHeight
+                    );
+                    break;
+
+                case 1:
+                    x = cameraPosition.x + halfWidth + offset;
+                    y = Mathf.Clamp(
+                        _player.position.y +
+                        Random.Range(-verticalVariation, verticalVariation),
+                        cameraPosition.y - halfHeight,
+                        cameraPosition.y + halfHeight
+                    );
+                    break;
+
+                case 2:
+                    x = Mathf.Clamp(
+                        _player.position.x +
+                        Random.Range(-horizontalVariation, horizontalVariation),
+                        cameraPosition.x - halfWidth,
+                        cameraPosition.x + halfWidth
+                    );
+                    y = cameraPosition.y + halfHeight + offset;
+                    break;
+
+                default:
+                    x = Mathf.Clamp(
+                        _player.position.x +
+                        Random.Range(-horizontalVariation, horizontalVariation),
+                        cameraPosition.x - halfWidth,
+                        cameraPosition.x + halfWidth
+                    );
+                    y = cameraPosition.y - halfHeight - offset;
+                    break;
+            }
+
+            transform.position = new Vector3(
+                x,
+                y,
+                currentZ
+            );
+        }
+        else
+        {
+            int side = Random.Range(0, 4);
+
+            float x = 0.5f;
+            float y = 0.5f;
+
+            switch (side)
+            {
+                case 0:
+                    x = -0.1f;
+                    break;
+
+                case 1:
+                    x = 1.1f;
+                    break;
+
+                case 2:
+                    y = 1.1f;
+                    break;
+
+                default:
+                    y = -0.1f;
+                    break;
+            }
+
+            float depth = Mathf.Max(
+                cameraToUse.nearClipPlane + 1f,
+                Mathf.Abs(
+                    _player.position.z -
+                    cameraPosition.z
+                )
+            );
+
+            Vector3 position = cameraToUse.ViewportToWorldPoint(
+                new Vector3(x, y, depth)
+            );
+
+            position.z = currentZ;
+            transform.position = position;
+        }
+    }
+
+    private IEnumerator Attack(System.Action<bool> onFinished)
+    {
+        UpdateDirection(
+            _player.position - transform.position
+        );
 
         float elapsed = 0f;
-        float duration = Mathf.Max(0.01f, _attackDuration);
 
-        while (elapsed < duration)
+        while (elapsed < _attackPause)
         {
-            float t = elapsed / duration;
-
-            transform.position = Vector3.Lerp(start, target, t);
+            if (_hiding.IsHiding)
+            {
+                onFinished(false);
+                yield break;
+            }
 
             elapsed += Time.deltaTime;
             yield return null;
         }
 
-        transform.position = target;
+        Vector3 startPosition = transform.position;
 
-        if (!_hiding.IsHiding &&
-            Vector2.Distance(transform.position, _player.position) <= _attackRange)
+        float duration = Mathf.Max(
+            0.01f,
+            _dashDuration
+        );
+
+        elapsed = 0f;
+
+        while (elapsed < duration)
         {
-            Debug.Log("Ivy caught Phoebe!");
+            if (_hiding.IsHiding)
+            {
+                onFinished(false);
+                yield break;
+            }
+
+            Vector3 targetPosition = _player.position;
+            targetPosition.z = startPosition.z;
+
+            UpdateDirection(
+                targetPosition - transform.position
+            );
+
+            elapsed += Time.deltaTime;
+
+            float t = Mathf.Clamp01(
+                elapsed / duration
+            );
+
+            t = t * t * (3f - 2f * t);
+
+            transform.position = Vector3.Lerp(
+                startPosition,
+                targetPosition,
+                t
+            );
+
+            yield return null;
         }
 
-        yield return new WaitForSeconds(0.3f);
+        if (_hiding.IsHiding)
+        {
+            onFinished(false);
+            yield break;
+        }
+
+        Vector3 finalPosition = _player.position;
+        finalPosition.z = transform.position.z;
+
+        transform.position = finalPosition;
+
+        if (_encounter != null)
+        {
+            _encounter.ApplyIvyDamage();
+            Debug.Log("Ivy hit Phoebe. Lantern energy -2.", this);
+        }
+        else
+        {
+            Debug.LogError(
+                "IvyZone31: Encounter is not assigned. No damage applied.",
+                this
+            );
+        }
+
+        if (_playerVisual != null && _playerVisual != _player)
+        {
+            yield return StartCoroutine(JumpPhoebe());
+        }
+
+        yield return new WaitForSeconds(
+            Mathf.Max(0f, _disappearDelay)
+        );
+
+        onFinished(true);
     }
 
-    private void MoveTowards(Vector3 target, float stoppingDistance)
+    private IEnumerator JumpPhoebe()
+    {
+        Vector3 initialPosition = _playerVisual.localPosition;
+
+        float duration = Mathf.Max(
+            0.01f,
+            _jumpDuration
+        );
+
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+
+            float t = Mathf.Clamp01(
+                elapsed / duration
+            );
+
+            float height = Mathf.Sin(
+                t * Mathf.PI
+            ) * _jumpHeight;
+
+            _playerVisual.localPosition =
+                initialPosition + Vector3.up * height;
+
+            yield return null;
+        }
+
+        _playerVisual.localPosition = initialPosition;
+    }
+
+
+    
+    private IEnumerator Search(Vector3 lastKnownPosition)
+    {
+        lastKnownPosition.z = transform.position.z;
+
+        float travelDuration = 3f;
+        float elapsed = 0f;
+        float arrivalDistance = 0.15f;
+
+        while (elapsed < travelDuration)
+        {
+            float distance = Vector2.Distance(
+                transform.position,
+                lastKnownPosition
+            );
+
+            if (distance <= arrivalDistance)
+                break;
+
+            Vector3 target = lastKnownPosition;
+            target.z = transform.position.z;
+
+            transform.position = Vector3.MoveTowards(
+                transform.position,
+                target,
+                _movementSpeed * Time.deltaTime
+            );
+
+            UpdateDirection(target - transform.position);
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        PlayAnimation("IvyGhost_Searching");
+
+        yield return new WaitForSeconds(
+            Mathf.Max(0f, _searchDuration)
+        );
+    }
+
+
+    private void MoveTowards(
+        Vector3 target,
+        float speed,
+        float stoppingDistance)
     {
         target.z = transform.position.z;
 
         Vector3 direction = target - transform.position;
+        float distance = direction.magnitude;
 
-        if (direction.magnitude <= stoppingDistance)
+        if (distance <= stoppingDistance)
             return;
 
         UpdateDirection(direction);
 
         float step = Mathf.Min(
-            _movementSpeed * Time.deltaTime,
-            direction.magnitude - stoppingDistance
+            speed * Time.deltaTime,
+            distance - stoppingDistance
         );
 
         transform.position += direction.normalized * step;
@@ -157,22 +436,27 @@ public class IvyZone31 : MonoBehaviour
 
         if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
         {
-            if (direction.x > 0f)
-                PlayAnimation("IvyGhost_Floating_Right");
-            else
-                PlayAnimation("IvyGhost_Floating_Left");
+            PlayAnimation(
+                direction.x > 0f
+                    ? "IvyGhost_Floating_Right"
+                    : "IvyGhost_Floating_Left"
+            );
         }
         else
         {
-            if (direction.y > 0f)
-                PlayAnimation("IvyGhost_Floating_Up");
-            else
-                PlayAnimation("IvyGhost_Floating_Down");
+            PlayAnimation(
+                direction.y > 0f
+                    ? "IvyGhost_Floating_Up"
+                    : "IvyGhost_Floating_Down"
+            );
         }
     }
 
     private void PlayAnimation(string animationName)
     {
+        if (_animator == null)
+            return;
+
         if (_currentAnimation == animationName)
             return;
 
