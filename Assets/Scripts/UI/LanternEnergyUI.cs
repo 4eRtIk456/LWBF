@@ -1,3 +1,4 @@
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,8 +14,13 @@ public class LanternEnergyUI : MonoBehaviour
         if (_energy != null)
         {
             _energy.OnEnergyChanged += UpdateDisplay;
-            UpdateDisplay(_energy.CurrentEnergy, _energy.MaximumEnergy);
+            RefreshDisplay();
         }
+    }
+
+    private void Start()
+    {
+        RefreshDisplay();
     }
 
     private void OnDisable()
@@ -25,18 +31,37 @@ public class LanternEnergyUI : MonoBehaviour
         }
     }
 
+    private void RefreshDisplay()
+    {
+        if (_energy == null)
+        {
+            return;
+        }
+
+        UpdateDisplay(
+            _energy.CurrentEnergy,
+            _energy.MaximumEnergy
+        );
+    }
+
     private void UpdateDisplay(float current, float maximum)
     {
         if (_energySlider != null)
         {
             _energySlider.minValue = 0f;
             _energySlider.maxValue = 1f;
-            _energySlider.value = maximum > 0f ? current / maximum : 0f;
+
+            _energySlider.value = maximum > 0f
+                ? current / maximum
+                : 0f;
         }
 
         if (_energyText != null)
         {
-            _energyText.text = "Lantern " + Mathf.CeilToInt(current) + "/" + Mathf.CeilToInt(maximum);
+            _energyText.text = "Lantern                                      " +
+                Mathf.CeilToInt(current) +
+                "/" +
+                Mathf.CeilToInt(maximum);
         }
     }
 }

@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -94,13 +95,22 @@ public class GhostMushroomInteraction : MonoBehaviour
         SetPromptVisible(false);
 
         int count = GameState.GhostMushroomCount;
-        string message = count == 3
-            ? "Three Ghost Mushrooms. That's enough for the potion."
-            : "A Ghost Mushroom... " + count + "/3 collected.";
+
+        string message = count switch
+        {
+            1 => "A Ghost Mushroom... I don't think one will be enough. I need two more.",
+            2 => "Great! Just one more to go.",
+            3 => "I think that's enough. Only one ingredient left... I need to go deeper into the forest.",
+            _ => "A Ghost Mushroom..."
+        };
 
         if (dialogue != null)
         {
-            dialogue.ShowDialogue("Phoebe", message, PhoebeExpression.Serious);
+            dialogue.ShowDialogue(
+                "Phoebe",
+                message,
+                PhoebeExpression.Serious
+            );
         }
 
         gameObject.SetActive(false);
