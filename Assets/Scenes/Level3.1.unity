@@ -5796,7 +5796,7 @@ MonoBehaviour:
   _encounter: {fileID: 1211186551}
   _gameCamera: {fileID: 1508063800}
   _spawnOutsideDistance: 1.5
-  _movementSpeed: 14
+  _movementSpeed: 12
   _detectionDistance: 5
   _attackPause: 0.4
   _dashDuration: 0.15
@@ -6101,7 +6101,7 @@ MonoBehaviour:
   _ivySpawnDelay: 4
   _totalShards: 6
   _shardEnergy: 110000001100000010000000110000001100000010000000
-  _ivyDamage: 10
+  _ivyDamage: 15
 --- !u!4 &1211186552
 Transform:
   m_ObjectHideFlags: 0

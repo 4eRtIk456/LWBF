@@ -365,34 +365,88 @@ public class IvyZone31 : MonoBehaviour
 
 
     
+    
+
     private IEnumerator Search(Vector3 lastKnownPosition)
     {
-        lastKnownPosition.z = transform.position.z;
+        Camera cameraToUse = _gameCamera != null
+            ? _gameCamera
+            : Camera.main;
 
-        float travelDuration = 3f;
-        float elapsed = 0f;
-        float arrivalDistance = 0.15f;
+        Vector3 searchPosition = lastKnownPosition;
+        searchPosition.z = transform.position.z;
 
-        while (elapsed < travelDuration)
+        if (cameraToUse != null && _player != null)
         {
-            float distance = Vector2.Distance(
-                transform.position,
-                lastKnownPosition
+            Vector3 playerViewport =
+                cameraToUse.WorldToViewportPoint(_player.position);
+
+            Vector3 ivyViewport =
+                cameraToUse.WorldToViewportPoint(transform.position);
+
+            Vector2 direction = new Vector2(
+                ivyViewport.x - playerViewport.x,
+                ivyViewport.y - playerViewport.y
             );
 
-            if (distance <= arrivalDistance)
+            if (direction.sqrMagnitude < 0.001f)
+                direction = Vector2.right;
+
+            direction.Normalize();
+
+            Vector2 targetViewport = new Vector2(
+                playerViewport.x,
+                playerViewport.y
+            ) + direction * 0.4f;
+
+            targetViewport.x = Mathf.Clamp(
+                targetViewport.x,
+                0.12f,
+                0.88f
+            );
+
+            targetViewport.y = Mathf.Clamp(
+                targetViewport.y,
+                0.12f,
+                0.88f
+            );
+
+            float depth = Mathf.Abs(
+                _player.position.z -
+                cameraToUse.transform.position.z
+            );
+
+            searchPosition = cameraToUse.ViewportToWorldPoint(
+                new Vector3(
+                    targetViewport.x,
+                    targetViewport.y,
+                    depth
+                )
+            );
+
+            searchPosition.z = transform.position.z;
+        }
+
+        float elapsed = 0f;
+        float maxTravelDuration = 3f;
+
+        while (elapsed < maxTravelDuration)
+        {
+            if (Vector2.Distance(
+                transform.position,
+                searchPosition
+            ) <= 0.2f)
                 break;
 
-            Vector3 target = lastKnownPosition;
-            target.z = transform.position.z;
+            UpdateDirection(
+                searchPosition - transform.position
+            );
 
             transform.position = Vector3.MoveTowards(
                 transform.position,
-                target,
+                searchPosition,
                 _movementSpeed * Time.deltaTime
             );
-
-            UpdateDirection(target - transform.position);
 
             elapsed += Time.deltaTime;
             yield return null;
@@ -404,6 +458,9 @@ public class IvyZone31 : MonoBehaviour
             Mathf.Max(0f, _searchDuration)
         );
     }
+
+  
+
 
 
     private void MoveTowards(
