@@ -15,33 +15,44 @@ public class IvyForestEnemy : MonoBehaviour
     [SerializeField] private Sprite _left;
     [SerializeField] private Sprite _right;
 
-    [Header("Movement")]
-    [SerializeField] private float _detectRadius = 8f;
-    [SerializeField] private float _moveSpeed = 1.6f;
+    [Header("Movement And Attack")]
+    [SerializeField] private float _moveSpeed = 2.2f;
     [SerializeField] private float _attackRadius = 0.9f;
-    [SerializeField] private float _lanternDamagePerSecond = 14f;
+    [Range(0f, 100f)]
+    [SerializeField] private float _attackDamagePercent = 20f;
     [SerializeField] private float _floatHeight = 0.08f;
     [SerializeField] private float _floatSpeed = 2f;
 
     [Header("Focused Light")]
     [SerializeField] private float _beamRange = 7f;
     [SerializeField] private float _beamHalfAngle = 25f;
-    [SerializeField] private float _secondsToDispel = 2f;
+    [SerializeField] private float _secondsToDispel = 1.5f;
     [SerializeField] private float _exposureRecoveryPerSecond = 0.75f;
     [SerializeField] private LayerMask _beamObstacles;
+
+    [Header("Appearance")]
+    [SerializeField] private float _appearDuration = 0.35f;
     [SerializeField] private float _disappearDuration = 0.5f;
 
     private SpriteRenderer _spriteRenderer;
     private Color _originalColor;
     private Vector3 _basePosition;
     private float _exposure;
-    private bool _isDispelled;
+    private float _age;
+    private bool _isDisappearing;
 
     private void Awake()
     {
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _originalColor = _spriteRenderer.color;
         _basePosition = transform.position;
+    }
+
+    public void Initialize(Transform player, LanternAim aim, LanternEnergy energy)
+    {
+        _player = player;
+        _lanternAim = aim;
+        _lanternEnergy = energy;
     }
 
     private void Start()
@@ -72,10 +83,12 @@ public class IvyForestEnemy : MonoBehaviour
 
     private void Update()
     {
-        if (_isDispelled || _player == null || Time.timeScale <= 0f)
+        if (_isDisappearing || _player == null || Time.timeScale <= 0f)
         {
             return;
         }
+
+        _age += Time.deltaTime;
 
         Vector2 toPlayer = _player.position - _basePosition;
         float distance = toPlayer.magnitude;
@@ -96,26 +109,35 @@ public class IvyForestEnemy : MonoBehaviour
             return;
         }
 
-        if (!isLit && distance <= _detectRadius)
-        {
-            UpdateFacing(toPlayer);
+        UpdateFacing(toPlayer);
 
-            if (distance > _attackRadius)
+        if (!isLit)
+        {
+            if (distance <= _attackRadius)
             {
-                _basePosition = Vector3.MoveTowards(
-                    _basePosition,
-                    _player.position,
-                    _moveSpeed * Time.deltaTime
-                );
+                if (_lanternEnergy != null)
+                {
+                    float damage = _lanternEnergy.MaximumEnergy * (_attackDamagePercent / 100f);
+                    _lanternEnergy.ApplyDamage(damage);
+                }
+
+                StartCoroutine(Disappear());
+                return;
             }
-            else if (_lanternEnergy != null)
-            {
-                _lanternEnergy.ApplyDamage(_lanternDamagePerSecond * Time.deltaTime);
-            }
+
+            _basePosition = Vector3.MoveTowards(
+                _basePosition,
+                _player.position,
+                Mathf.Max(0f, _moveSpeed) * Time.deltaTime
+            );
         }
 
         float exposureRatio = Mathf.Clamp01(_exposure / Mathf.Max(_secondsToDispel, 0.01f));
-        _spriteRenderer.color = Color.Lerp(_originalColor, new Color(0.7f, 0.95f, 1f, _originalColor.a), exposureRatio);
+        Color color = Color.Lerp(_originalColor, new Color(0.7f, 0.95f, 1f, _originalColor.a), exposureRatio);
+        float appearing = Mathf.Clamp01(_age / Mathf.Max(0.01f, _appearDuration));
+        color.a = _originalColor.a * appearing;
+        _spriteRenderer.color = color;
+
         transform.position = _basePosition + Vector3.up * (Mathf.Sin(Time.time * _floatSpeed) * _floatHeight);
     }
 
@@ -148,8 +170,7 @@ public class IvyForestEnemy : MonoBehaviour
         }
 
         Vector2 origin = _lanternAim.CurrentOrigin.position;
-        Vector2 target = transform.position;
-        Vector2 delta = target - origin;
+        Vector2 delta = (Vector2)transform.position - origin;
         float distance = delta.magnitude;
 
         if (distance <= 0.001f || distance > _beamRange)
@@ -157,7 +178,8 @@ public class IvyForestEnemy : MonoBehaviour
             return false;
         }
 
-        float alignment = Vector2.Dot(delta / distance, _lanternAim.AimDirection);
+        Vector2 direction = delta / distance;
+        float alignment = Vector2.Dot(direction, _lanternAim.AimDirection);
 
         if (alignment < Mathf.Cos(_beamHalfAngle * Mathf.Deg2Rad))
         {
@@ -166,7 +188,7 @@ public class IvyForestEnemy : MonoBehaviour
 
         if (_beamObstacles.value != 0)
         {
-            RaycastHit2D hit = Physics2D.Raycast(origin, delta / distance, distance, _beamObstacles);
+            RaycastHit2D hit = Physics2D.Raycast(origin, direction, distance, _beamObstacles);
 
             if (hit.collider != null)
             {
@@ -179,7 +201,7 @@ public class IvyForestEnemy : MonoBehaviour
 
     private IEnumerator Disappear()
     {
-        _isDispelled = true;
+        _isDisappearing = true;
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, _disappearDuration);
         Color startColor = _spriteRenderer.color;

@@ -1,3 +1,4 @@
+
 using System;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -13,7 +14,8 @@ public class LanternEnergy : MonoBehaviour
     [Header("Energy")]
     [SerializeField] private float _maximumEnergy = 100f;
     [SerializeField] private float _focusCostPerSecond = 8f;
-    [SerializeField] private float _recoveryPerSecond = 10f;
+    [SerializeField] private float _recoveryPerSecond = 4f;
+    [SerializeField] private float _recoveryDelay = 2f;
     [SerializeField] private float _minimumFocusEnergy = 5f;
 
     [Header("Light Strength")]
@@ -21,6 +23,7 @@ public class LanternEnergy : MonoBehaviour
     [SerializeField] private float _focusedIntensity = 1.2f;
 
     private float _currentEnergy;
+    private float _lastDrainTime;
 
     public event Action<float, float> OnEnergyChanged;
 
@@ -43,6 +46,7 @@ public class LanternEnergy : MonoBehaviour
 
         _maximumEnergy = Mathf.Max(1f, _maximumEnergy);
         _currentEnergy = _maximumEnergy;
+        _lastDrainTime = Time.time;
     }
 
     private void Update()
@@ -54,11 +58,12 @@ public class LanternEnergy : MonoBehaviour
 
         if (_lanternAim != null && _lanternAim.IsAiming)
         {
-            SetEnergy(_currentEnergy - _focusCostPerSecond * Time.deltaTime);
+            _lastDrainTime = Time.time;
+            SetEnergy(_currentEnergy - Mathf.Max(0f, _focusCostPerSecond) * Time.deltaTime);
         }
-        else
+        else if (Time.time >= _lastDrainTime + Mathf.Max(0f, _recoveryDelay))
         {
-            SetEnergy(_currentEnergy + _recoveryPerSecond * Time.deltaTime);
+            SetEnergy(_currentEnergy + Mathf.Max(0f, _recoveryPerSecond) * Time.deltaTime);
         }
     }
 
@@ -85,10 +90,18 @@ public class LanternEnergy : MonoBehaviour
                 _focusedLight.intensity = _focusedIntensity * brightness;
             }
         }
-        else if (_normalLight != null)
+        else
         {
-            _normalLight.enabled = _currentEnergy > 0f;
-            _normalLight.intensity = _normalIntensity * brightness;
+            if (_focusedLight != null)
+            {
+                _focusedLight.enabled = false;
+            }
+
+            if (_normalLight != null)
+            {
+                _normalLight.enabled = _currentEnergy > 0f;
+                _normalLight.intensity = _normalIntensity * brightness;
+            }
         }
     }
 
@@ -99,6 +112,7 @@ public class LanternEnergy : MonoBehaviour
             return;
         }
 
+        _lastDrainTime = Time.time;
         SetEnergy(_currentEnergy - amount);
     }
 
@@ -110,6 +124,12 @@ public class LanternEnergy : MonoBehaviour
         }
 
         SetEnergy(_currentEnergy + amount);
+    }
+
+    public void ApplySavedEnergy(float value)
+    {
+        _lastDrainTime = Time.time;
+        SetEnergy(value);
     }
 
     private void SetEnergy(float value)
