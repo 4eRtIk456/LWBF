@@ -9,6 +9,7 @@ public class Zone31Encounter : MonoBehaviour
     [SerializeField] private LanternEnergy _lanternEnergy;
 
     [Header("Audio")]
+    [SerializeField] private Zone31AudioDirector _audioDirector;
     [SerializeField] private AudioSource _dangerAudio;
 
     [Header("Warning")]
@@ -18,14 +19,14 @@ public class Zone31Encounter : MonoBehaviour
     [SerializeField] private float _ivySpawnDelay = 4f;
 
     [Header("Shards")]
-    [SerializeField] private int _totalShards = 6;
+    [SerializeField] private int _totalShards = 5;
     [SerializeField] private int[] _shardEnergy =
     {
-        17, 17, 16, 17, 17, 16
+        20, 20, 20, 20, 20
     };
 
     [Header("Ivy Damage")]
-    [SerializeField] private float _ivyDamage = 2f;
+    [SerializeField] private float _ivyDamage = 10f;
 
     private int _collectedShards;
     private bool _isEncounterRunning;
@@ -41,6 +42,9 @@ public class Zone31Encounter : MonoBehaviour
     {
         if (_ivy != null)
             _ivy.gameObject.SetActive(false);
+
+        if (_dangerAudio != null)
+            _dangerAudio.Stop();
 
         if (_warningGroup != null)
         {
@@ -88,9 +92,7 @@ public class Zone31Encounter : MonoBehaviour
             index >= _shardEnergy.Length)
             return;
 
-        _lanternEnergy.Recharge(
-            _shardEnergy[index]
-        );
+        _lanternEnergy.Recharge(_shardEnergy[index]);
     }
 
     public void ApplyIvyDamage()
@@ -101,15 +103,13 @@ public class Zone31Encounter : MonoBehaviour
                 "Zone31Encounter: Ivy cannot deal damage because LanternEnergy is missing.",
                 this
             );
-
             return;
         }
 
         _lanternEnergy.ApplyDamage(_ivyDamage);
 
         Debug.Log(
-            "Zone31Encounter: Applied Ivy damage: " +
-            _ivyDamage,
+            "Zone31Encounter: Applied Ivy damage: " + _ivyDamage,
             this
         );
     }
@@ -140,11 +140,9 @@ public class Zone31Encounter : MonoBehaviour
             yield break;
         }
 
-        Vector3 lastKnownPosition =
-            _ivy.GetPlayerPosition();
+        Vector3 lastKnownPosition = _ivy.GetPlayerPosition();
 
-        if (_dangerAudio != null)
-            _dangerAudio.Play();
+        StartChaseMusic();
 
         if (!_hasShownWarning)
         {
@@ -164,10 +162,33 @@ public class Zone31Encounter : MonoBehaviour
 
         _ivy.gameObject.SetActive(false);
 
+        StopChaseMusic();
+
+        _isEncounterRunning = false;
+    }
+
+    private void StartChaseMusic()
+    {
+        if (_audioDirector != null)
+        {
+            if (_dangerAudio != null)
+                _dangerAudio.Stop();
+
+            _audioDirector.PlayChaseMusic();
+        }
+        else if (_dangerAudio != null)
+        {
+            _dangerAudio.Play();
+        }
+    }
+
+    private void StopChaseMusic()
+    {
         if (_dangerAudio != null)
             _dangerAudio.Stop();
 
-        _isEncounterRunning = false;
+        if (_audioDirector != null)
+            _audioDirector.PlayExplorationMusic();
     }
 
     private IEnumerator ShowWarning()

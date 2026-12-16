@@ -56,10 +56,34 @@ public class Zone31VNController : MonoBehaviour
     [SerializeField] private Image _phoebeChibi;
     [SerializeField] private Image _ivyChibi;
     [SerializeField] private Image _fadeOverlay;
+    [SerializeField] private Image _backgroundDimImage;
 
     [Header("Portrait Controllers")]
     [SerializeField] private PhoebePortraitController _phoebePortrait;
     [SerializeField] private IvyPortraitController _ivyPortrait;
+
+    [Header("Memory 5 Portraits")]
+    [SerializeField] private Sprite _memory5Silhouette;
+    [SerializeField] private Sprite _memory5GhostNormal;
+    [SerializeField] private Sprite _memory5GhostSad;
+    [SerializeField] private Sprite _memory5GhostAngry;
+
+    [Header("Memory 5 Finale")]
+    [SerializeField] private Sprite[] _memory5BloodFrames = new Sprite[5];
+    [SerializeField] private Image _memory5RedTint;
+    [SerializeField] private TMP_Text _memory5FaultText;
+    [SerializeField] private RectTransform[] _memory5ShakeTargets;
+    [SerializeField] private float _bloodFrameDuration = 0.24f;
+    [SerializeField] private float _bloodFinalFrameHold = 0.35f;
+    [SerializeField] private float _memory5LookAtMeHold = 0.9f;
+    [SerializeField] private float _memory5ZoomMultiplier = 1.55f;
+    [SerializeField] private float _memory5ShakeStrength = 14f;
+    [SerializeField] private float _memory5MaximumRedAlpha = 0.55f;
+    [SerializeField] private float _memory5FaultTextDuration = 1.5f;
+    [SerializeField] private bool _holdBlackAfterMemory5 = true;
+
+    [Header("Memory 5 Audio")]
+    [SerializeField] private Zone31AudioDirector _audioDirector;
 
     [Header("Chibi Director")]
     [SerializeField] private MemoryChibiDirector _chibiDirector;
@@ -81,16 +105,29 @@ public class Zone31VNController : MonoBehaviour
         new Color(0.46f, 0.46f, 0.52f, 1f);
     [SerializeField] private float _activeScale = 1.04f;
 
+    [Header("Background Dimming")]
+    [Range(0f, 1f)]
+    [SerializeField] private float _firstTwoMemoriesDimAlpha = 0.4f;
+
     [Header("Memories")]
     [SerializeField] private MemoryVNScene[] _memories =
         new MemoryVNScene[5];
 
     private bool _isPlaying;
+    private bool _skipMemory;
     private bool _isTyping;
     private bool _skipTyping;
     private bool _advancePressed;
     private int _lineStartFrame;
     private Coroutine _focusRoutine;
+    private int _currentMemoryIndex = -1;
+    private bool _ivyPortraitWasEnabled;
+    private bool _ivyImageWasEnabled;
+    private bool _memory5Revealed;
+    private bool _memory5FinalePlayed;
+    private bool _memory5FinaleLocked;
+    private Sprite _ivySpriteBeforeMemory5;
+    private Vector3 _ivyScaleBeforeMemory5;
 
     public bool IsPlaying => _isPlaying;
 
@@ -108,18 +145,41 @@ public class Zone31VNController : MonoBehaviour
             SetFadeAlpha(1f);
             _fadeOverlay.raycastTarget = false;
         }
+
+        ResetMemory5FinaleVisuals();
     }
 
+    
     private void Update()
     {
         if (!_isPlaying || Keyboard.current == null)
             return;
 
+        if (Keyboard.current.kKey.wasPressedThisFrame)
+        {
+            SkipMemory();
+            return;
+        }
+
         if (Keyboard.current.spaceKey.wasPressedThisFrame)
             Continue();
     }
 
-    public IEnumerator PlayMemory(int index)
+
+    public void SkipMemory()
+    {
+        if (!_isPlaying || _memory5FinaleLocked)
+            return;
+
+        _skipMemory = true;
+        _skipTyping = true;
+        _advancePressed = true;
+    }
+
+
+
+
+public IEnumerator PlayMemory(int index)
     {
         if (_isPlaying)
             yield break;
@@ -135,6 +195,12 @@ public class Zone31VNController : MonoBehaviour
 
         MemoryVNScene memory = _memories[index];
 
+        MemoryVNLine[] codeLines =
+            MemoryVNDialogueData.GetLines(index);
+
+        if (codeLines != null)
+            memory.Lines = codeLines;
+
         if (memory.Lines == null || memory.Lines.Length == 0)
         {
             Debug.LogError("Zone31VN: Memory has no lines.", this);
@@ -142,6 +208,14 @@ public class Zone31VNController : MonoBehaviour
         }
 
         _isPlaying = true;
+        _skipMemory = false;
+        _currentMemoryIndex = index;
+        _memory5Revealed = false;
+        _memory5FinalePlayed = false;
+        _memory5FinaleLocked = false;
+
+        if (index == 4)
+            ResetMemory5FinaleVisuals();
 
         bool movementWasEnabled =
             _phoebeMovement != null &&
@@ -156,11 +230,44 @@ public class Zone31VNController : MonoBehaviour
         if (_backgroundImage != null)
         {
             _backgroundImage.sprite = memory.Background;
+            _backgroundImage.color = Color.white;
             _backgroundImage.enabled = memory.Background != null;
         }
 
+        if (_backgroundDimImage != null)
+        {
+            bool shouldDim = index == 0 || index == 1;
+            _backgroundDimImage.gameObject.SetActive(shouldDim);
+
+            Color dimColor = Color.black;
+            dimColor.a = shouldDim ? _firstTwoMemoriesDimAlpha : 0f;
+            _backgroundDimImage.color = dimColor;
+            _backgroundDimImage.raycastTarget = false;
+        }
+
+        if (index == 4)
+        {
+            if (_ivyPortrait != null)
+            {
+                _ivyPortraitWasEnabled = _ivyPortrait.enabled;
+                _ivyPortrait.enabled = false;
+            }
+
+            if (_ivyPortraitImage != null)
+            {
+                _ivyImageWasEnabled = _ivyPortraitImage.enabled;
+                _ivySpriteBeforeMemory5 = _ivyPortraitImage.sprite;
+                _ivyScaleBeforeMemory5 = _ivyPortraitImage.rectTransform.localScale;
+                _ivyPortraitImage.sprite = _memory5Silhouette;
+                _ivyPortraitImage.enabled = _memory5Silhouette != null;
+            }
+
+            if (_memory5Silhouette == null)
+                Debug.LogError("Zone31VN: Assign Ivy_Dark_Silhouette in Memory 5 Portraits.", this);
+        }
+
         if (_chibiDirector != null)
-            _chibiDirector.ResetStage();
+            _chibiDirector.ResetStage(index);
 
         if (_phoebeChibi != null)
             _phoebeChibi.gameObject.SetActive(memory.ShowPhoebeChibi);
@@ -192,6 +299,8 @@ public class Zone31VNController : MonoBehaviour
 
         foreach (MemoryVNLine line in memory.Lines)
         {
+            if (_skipMemory)
+                break;
             if (line == null)
                 continue;
 
@@ -218,11 +327,38 @@ public class Zone31VNController : MonoBehaviour
             if (!isNarration)
                 UpdateSpeaker(line);
 
+            if (index == 4 &&
+                line.Speaker == MemorySpeaker.Ivy &&
+                string.Equals(line.Text, "LOOK AT ME NOW, PHOEBE!", StringComparison.Ordinal))
+            {
+                string faultText = "IT IS ALL YOUR FAULT!";
+
+                if (memory.Lines.Length > 0 &&
+                    memory.Lines[memory.Lines.Length - 1] != null &&
+                    !string.IsNullOrWhiteSpace(memory.Lines[memory.Lines.Length - 1].Text))
+                {
+                    faultText = memory.Lines[memory.Lines.Length - 1].Text;
+                }
+
+                _memory5FinaleLocked = true;
+                yield return PlayMemory5Finale(line.Text, faultText);
+                _memory5FinalePlayed = true;
+                break;
+            }
+
             TMP_Text targetText = isNarration
                 ? _narrationText
                 : _dialogueText;
 
             yield return TypeLine(targetText, line.Text);
+
+            if (index == 4 &&
+                !_skipMemory &&
+                line.Speaker == MemorySpeaker.Phoebe &&
+                line.Text == "Then show yourself!")
+            {
+                RevealMemory5Ghost();
+            }
 
             if (_chibiDirector != null &&
                 !line.ActionBeforeLine)
@@ -235,16 +371,53 @@ public class Zone31VNController : MonoBehaviour
             previousSpeaker = line.Speaker;
         }
 
-        yield return FadeBlack(0f, 1f);
+        if (!_memory5FinalePlayed)
+            yield return FadeBlack(0f, 1f);
 
-        _rootGroup.alpha = 0f;
-        _rootGroup.blocksRaycasts = false;
-        _rootGroup.interactable = false;
+        if (_skipMemory && _chibiDirector != null)
+            _chibiDirector.ResetStage(index);
 
-        if (_phoebeMovement != null)
+        bool holdOnBlack = index == 4 &&
+            _memory5FinalePlayed &&
+            _holdBlackAfterMemory5 &&
+            !_skipMemory;
+
+        if (holdOnBlack)
+        {
+            _rootGroup.alpha = 1f;
+            _rootGroup.blocksRaycasts = true;
+            _rootGroup.interactable = false;
+            SetFadeAlpha(1f);
+        }
+        else
+        {
+            _rootGroup.alpha = 0f;
+            _rootGroup.blocksRaycasts = false;
+            _rootGroup.interactable = false;
+        }
+
+        if (index == 4)
+        {
+            if (_ivyPortraitImage != null)
+            {
+                _ivyPortraitImage.sprite = _ivySpriteBeforeMemory5;
+                _ivyPortraitImage.rectTransform.localScale = _ivyScaleBeforeMemory5;
+                _ivyPortraitImage.enabled = _ivyImageWasEnabled;
+            }
+
+            if (_ivyPortrait != null)
+                _ivyPortrait.enabled = _ivyPortraitWasEnabled;
+
+            if (!holdOnBlack)
+                ResetMemory5FinaleVisuals();
+        }
+
+        if (_phoebeMovement != null && !holdOnBlack)
             _phoebeMovement.enabled = movementWasEnabled;
 
+        _currentMemoryIndex = -1;
         _isPlaying = false;
+        _memory5FinaleLocked = false;
     }
 
     private IEnumerator SwitchMode(bool narration)
@@ -308,7 +481,11 @@ public class Zone31VNController : MonoBehaviour
             case MemorySpeaker.Ivy:
                 _speakerName.text = "Ivy";
 
-                if (_ivyPortrait != null)
+                if (_currentMemoryIndex == 4)
+                {
+                    SetMemory5GhostExpression(line.IvyExpression);
+                }
+                else if (_ivyPortrait != null)
                 {
                     _ivyPortrait.SetExpression(
                         line.IvyExpression,
@@ -329,6 +506,221 @@ public class Zone31VNController : MonoBehaviour
         _focusRoutine = StartCoroutine(
             AnimatePortraitFocus(line.Speaker)
         );
+    }
+
+    private void RevealMemory5Ghost()
+    {
+        _memory5Revealed = true;
+
+        if (_audioDirector != null)
+            _audioDirector.PlayGhostReveal();
+
+        if (_ivyPortraitImage != null && _memory5GhostNormal != null)
+        {
+            _ivyPortraitImage.sprite = _memory5GhostNormal;
+            _ivyPortraitImage.enabled = true;
+        }
+    }
+
+    private void SetMemory5GhostExpression(IvyExpression expression)
+    {
+        if (!_memory5Revealed || _ivyPortraitImage == null)
+            return;
+
+        Sprite sprite;
+
+        switch (expression)
+        {
+            case IvyExpression.Sad:
+                sprite = _memory5GhostSad;
+                break;
+
+            case IvyExpression.Angry:
+                sprite = _memory5GhostAngry;
+                break;
+
+            default:
+                sprite = _memory5GhostNormal;
+                break;
+        }
+
+        if (sprite != null)
+        {
+            _ivyPortraitImage.sprite = sprite;
+            _ivyPortraitImage.enabled = true;
+        }
+    }
+
+    private void ResetMemory5FinaleVisuals()
+    {
+        if (_memory5RedTint != null)
+        {
+            Color color = new Color(0.65f, 0.035f, 0.045f, 0f);
+            _memory5RedTint.color = color;
+            _memory5RedTint.raycastTarget = false;
+        }
+
+        if (_memory5FaultText != null)
+        {
+            _memory5FaultText.text = "IT IS ALL YOUR FAULT!";
+            _memory5FaultText.gameObject.SetActive(false);
+            _memory5FaultText.raycastTarget = false;
+        }
+    }
+
+    private IEnumerator PlayMemory5Finale(string lookAtMeText, string faultText)
+    {
+        if (_audioDirector != null)
+            _audioDirector.PlayRage();
+
+        if (_focusRoutine != null)
+        {
+            StopCoroutine(_focusRoutine);
+            _focusRoutine = null;
+        }
+
+        Color originalDialogueColor = _dialogueText != null
+            ? _dialogueText.color
+            : Color.white;
+
+        if (_dialogueText != null)
+        {
+            _dialogueText.color = originalDialogueColor;
+            _dialogueText.text = lookAtMeText;
+            _dialogueText.maxVisibleCharacters = int.MaxValue;
+        }
+
+        if (_speakerName != null)
+            _speakerName.text = "Ivy";
+
+        RectTransform ivyRect = _ivyPortraitImage != null
+            ? _ivyPortraitImage.rectTransform
+            : null;
+
+        Vector3 startScale = ivyRect != null
+            ? ivyRect.localScale
+            : Vector3.one;
+
+        Vector3 targetScale = startScale *
+            Mathf.Max(1f, _memory5ZoomMultiplier);
+
+        RectTransform[] shakeTargets = _memory5ShakeTargets ??
+            Array.Empty<RectTransform>();
+
+        Vector2[] shakeOrigins = new Vector2[shakeTargets.Length];
+
+        for (int i = 0; i < shakeTargets.Length; i++)
+        {
+            if (shakeTargets[i] != null)
+                shakeOrigins[i] = shakeTargets[i].anchoredPosition;
+        }
+
+        int count = _memory5BloodFrames != null
+            ? _memory5BloodFrames.Length
+            : 0;
+
+        if (count == 0)
+            Debug.LogWarning("Memory 5 Finale: Blood sprites are not assigned.", this);
+
+        float frameDuration = Mathf.Max(0.05f, _bloodFrameDuration);
+        int totalFrames = Mathf.Max(1, count);
+
+        for (int frame = 0; frame < totalFrames; frame++)
+        {
+            if (_ivyPortraitImage != null)
+            {
+                _ivyPortraitImage.color = Color.white;
+
+                if (count > 0 && _memory5BloodFrames[frame] != null)
+                    _ivyPortraitImage.sprite = _memory5BloodFrames[frame];
+            }
+
+            float elapsed = 0f;
+
+            while (elapsed < frameDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / frameDuration);
+                float progress = (frame + t) / totalFrames;
+
+                if (ivyRect != null)
+                    ivyRect.localScale = Vector3.Lerp(startScale, targetScale, progress);
+
+                SetMemory5RedAlpha(_memory5MaximumRedAlpha * progress);
+                yield return null;
+            }
+        }
+
+        if (ivyRect != null)
+            ivyRect.localScale = targetScale;
+
+        SetMemory5RedAlpha(_memory5MaximumRedAlpha);
+
+        yield return new WaitForSecondsRealtime(
+            Mathf.Max(0f, _bloodFinalFrameHold + _memory5LookAtMeHold));
+
+        if (_dialogueText != null)
+        {
+            _dialogueText.text = faultText;
+            _dialogueText.maxVisibleCharacters = int.MaxValue;
+            _dialogueText.color = new Color(1f, 0.23f, 0.30f, 1f);
+        }
+
+        if (_speakerName != null)
+            _speakerName.text = "Ivy";
+
+        if (_audioDirector != null)
+            _audioDirector.PlayFinalImpact();
+
+        float textElapsed = 0f;
+        float textDuration = Mathf.Max(0.1f, _memory5FaultTextDuration);
+
+        while (textElapsed < textDuration)
+        {
+            textElapsed += Time.unscaledDeltaTime;
+            ApplyMemory5Shake(shakeTargets, shakeOrigins, _memory5ShakeStrength);
+            yield return null;
+        }
+
+        RestoreMemory5Shake(shakeTargets, shakeOrigins);
+        yield return FadeBlack(0f, 1f);
+
+        if (_dialogueText != null)
+            _dialogueText.color = originalDialogueColor;
+    }
+
+    private void SetMemory5RedAlpha(float alpha)
+    {
+        if (_memory5RedTint == null)
+            return;
+
+        Color color = _memory5RedTint.color;
+        color.a = Mathf.Clamp01(alpha);
+        _memory5RedTint.color = color;
+    }
+
+    private void ApplyMemory5Shake(
+        RectTransform[] targets,
+        Vector2[] origins,
+        float strength)
+    {
+        for (int i = 0; i < targets.Length; i++)
+        {
+            if (targets[i] == null)
+                continue;
+
+            targets[i].anchoredPosition = origins[i] +
+                UnityEngine.Random.insideUnitCircle * strength;
+        }
+    }
+
+    private void RestoreMemory5Shake(RectTransform[] targets, Vector2[] origins)
+    {
+        for (int i = 0; i < targets.Length; i++)
+        {
+            if (targets[i] != null)
+                targets[i].anchoredPosition = origins[i];
+        }
     }
 
     private IEnumerator AnimatePortraitFocus(
@@ -411,6 +803,12 @@ public class Zone31VNController : MonoBehaviour
         _isTyping = true;
         _lineStartFrame = Time.frameCount;
 
+        if (_skipMemory)
+        {
+            _isTyping = false;
+            yield break;
+        }
+
         target.maxVisibleCharacters = 0;
         target.text = message ?? "";
         target.ForceMeshUpdate();
@@ -419,7 +817,7 @@ public class Zone31VNController : MonoBehaviour
 
         for (int i = 1; i <= count; i++)
         {
-            if (_skipTyping)
+            if (_skipTyping || _skipMemory)
                 break;
 
             target.maxVisibleCharacters = i;
@@ -433,7 +831,7 @@ public class Zone31VNController : MonoBehaviour
         _isTyping = false;
         _advancePressed = false;
 
-        yield return new WaitUntil(() => _advancePressed);
+        yield return new WaitUntil(() => _advancePressed || _skipMemory);
     }
 
     private IEnumerator FadeBlack(float from, float to)
@@ -470,6 +868,7 @@ public class Zone31VNController : MonoBehaviour
     public void Continue()
     {
         if (!_isPlaying ||
+            _memory5FinaleLocked ||
             Time.frameCount == _lineStartFrame)
             return;
 

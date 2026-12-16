@@ -6,7 +6,6 @@ public class IvyZone31 : MonoBehaviour
     [Header("References")]
     [SerializeField] private Animator _animator;
     [SerializeField] private Transform _player;
-    [SerializeField] private Transform _playerVisual;
     [SerializeField] private Zone31Hiding _hiding;
     [SerializeField] private Zone31Encounter _encounter;
     [SerializeField] private Camera _gameCamera;
@@ -16,21 +15,32 @@ public class IvyZone31 : MonoBehaviour
 
     [Header("Chase")]
     [SerializeField] private float _movementSpeed = 12f;
-    [SerializeField] private float _detectionDistance = 3.5f;
 
     [Header("Attack")]
-    [SerializeField] private float _attackPause = 0.4f;
-    [SerializeField] private float _dashDuration = 0.15f;
     [SerializeField] private float _disappearDelay = 0.15f;
 
-    [Header("Phoebe Jump")]
-    [SerializeField] private float _jumpHeight = 0.25f;
-    [SerializeField] private float _jumpDuration = 0.3f;
+    [Header("Capture Effect")]
+    [SerializeField] private float _captureDistance = 1f;
+    [SerializeField] private float _captureDuration = 1.15f;
+    [SerializeField] private float _damageDelay = 0.25f;
+    [SerializeField] private float _redFlashDuration = 1f;
+    [SerializeField] private Color _hitColor = new Color(1f, 0.25f, 0.25f, 1f);
+    [SerializeField] private SpriteRenderer _phoebeSprite;
 
     [Header("Searching")]
     [SerializeField] private float _searchDuration = 3f;
 
     private string _currentAnimation;
+    private PhoebeMovement _phoebeMovement;
+    private LanternAim _lanternAim;
+    private bool _captureActive;
+    private bool _movementWasLocked;
+    private bool _aimWasEnabled;
+    private Color _normalColor;
+    private float _animatorSpeedBeforeCapture;
+    private bool _animatorWasPaused;
+    private Collider2D[] _ivyColliders;
+    private bool[] _originalColliderStates;
 
     public Vector3 GetPlayerPosition()
     {
@@ -51,6 +61,13 @@ public class IvyZone31 : MonoBehaviour
             yield break;
         }
 
+        _phoebeMovement = _player.GetComponent<PhoebeMovement>();
+        _lanternAim = _player.GetComponent<LanternAim>();
+
+        if (_phoebeSprite == null)
+            _phoebeSprite = _player.GetComponentInChildren<SpriteRenderer>();
+
+        DisableIvyColliders();
         SpawnOutsideCamera();
 
         _currentAnimation = "";
@@ -61,9 +78,14 @@ public class IvyZone31 : MonoBehaviour
         {
             if (_hiding.IsHiding)
             {
+                bool playerLeftHiding = false;
+
                 yield return StartCoroutine(
-                    Search(lastKnownPosition)
+                    Search(lastKnownPosition, result => playerLeftHiding = result)
                 );
+
+                if (playerLeftHiding)
+                    continue;
 
                 yield break;
             }
@@ -76,7 +98,9 @@ public class IvyZone31 : MonoBehaviour
                 _player.position
             );
 
-            if (distance <= _detectionDistance)
+            float catchDistance = Mathf.Max(0.1f, _captureDistance);
+
+            if (distance <= catchDistance)
             {
                 bool attackSucceeded = false;
 
@@ -93,7 +117,7 @@ public class IvyZone31 : MonoBehaviour
             MoveTowards(
                 _player.position,
                 _movementSpeed,
-                _detectionDistance
+                catchDistance
             );
 
             yield return null;
@@ -236,138 +260,172 @@ public class IvyZone31 : MonoBehaviour
 
     private IEnumerator Attack(System.Action<bool> onFinished)
     {
-        UpdateDirection(
-            _player.position - transform.position
-        );
-
-        float elapsed = 0f;
-
-        while (elapsed < _attackPause)
-        {
-            if (_hiding.IsHiding)
-            {
-                onFinished(false);
-                yield break;
-            }
-
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
-
-        Vector3 startPosition = transform.position;
-
-        float duration = Mathf.Max(
-            0.01f,
-            _dashDuration
-        );
-
-        elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            if (_hiding.IsHiding)
-            {
-                onFinished(false);
-                yield break;
-            }
-
-            Vector3 targetPosition = _player.position;
-            targetPosition.z = startPosition.z;
-
-            UpdateDirection(
-                targetPosition - transform.position
-            );
-
-            elapsed += Time.deltaTime;
-
-            float t = Mathf.Clamp01(
-                elapsed / duration
-            );
-
-            t = t * t * (3f - 2f * t);
-
-            transform.position = Vector3.Lerp(
-                startPosition,
-                targetPosition,
-                t
-            );
-
-            yield return null;
-        }
-
         if (_hiding.IsHiding)
         {
             onFinished(false);
             yield break;
         }
 
-        Vector3 finalPosition = _player.position;
-        finalPosition.z = transform.position.z;
+        UpdateDirection(_player.position - transform.position);
+        BeginCapture();
 
-        transform.position = finalPosition;
-
-        if (_encounter != null)
-        {
-            _encounter.ApplyIvyDamage();
-            Debug.Log("Ivy hit Phoebe. Lantern energy -2.", this);
-        }
-        else
-        {
-            Debug.LogError(
-                "IvyZone31: Encounter is not assigned. No damage applied.",
-                this
-            );
-        }
-
-        if (_playerVisual != null && _playerVisual != _player)
-        {
-            yield return StartCoroutine(JumpPhoebe());
-        }
-
-        yield return new WaitForSeconds(
-            Mathf.Max(0f, _disappearDelay)
-        );
+        yield return StartCoroutine(CapturePhoebe());
+        yield return new WaitForSeconds(Mathf.Max(0f, _disappearDelay));
 
         onFinished(true);
     }
 
-    private IEnumerator JumpPhoebe()
+    private void BeginCapture()
     {
-        Vector3 initialPosition = _playerVisual.localPosition;
+        _captureActive = true;
 
+        if (_phoebeMovement != null)
+        {
+            _movementWasLocked = _phoebeMovement.IsMovementLocked;
+            _phoebeMovement.SetMovementLocked(true);
+        }
+
+        if (_lanternAim != null)
+        {
+            _aimWasEnabled = _lanternAim.enabled;
+
+            if (_aimWasEnabled)
+                _lanternAim.enabled = false;
+        }
+
+        if (_phoebeSprite != null)
+            _normalColor = _phoebeSprite.color;
+
+        if (_animator != null)
+        {
+            _animatorSpeedBeforeCapture = _animator.speed;
+            _animatorWasPaused = true;
+            _animator.speed = 0f;
+        }
+    }
+
+    private IEnumerator CapturePhoebe()
+    {
+        float damageTime = Mathf.Max(0f, _damageDelay);
+        float flashDuration = Mathf.Max(0.01f, _redFlashDuration);
         float duration = Mathf.Max(
-            0.01f,
-            _jumpDuration
+            Mathf.Max(0.1f, _captureDuration),
+            damageTime + flashDuration
         );
-
         float elapsed = 0f;
+        bool damageApplied = false;
 
         while (elapsed < duration)
         {
+            if (!damageApplied && elapsed >= damageTime)
+            {
+                DealDamage();
+                damageApplied = true;
+            }
+
+            if (_phoebeSprite != null && damageApplied)
+            {
+                float flashElapsed = elapsed - damageTime;
+                float fadeStart = flashDuration * 0.7f;
+                float strength = flashElapsed <= fadeStart
+                    ? 1f
+                    : 1f - Mathf.SmoothStep(
+                        0f,
+                        1f,
+                        (flashElapsed - fadeStart) /
+                        Mathf.Max(0.01f, flashDuration - fadeStart)
+                    );
+
+                Color flashColor = _hitColor;
+                flashColor.a = _normalColor.a;
+
+                _phoebeSprite.color = Color.Lerp(
+                    _normalColor,
+                    flashColor,
+                    Mathf.Clamp01(strength)
+                );
+            }
+
             elapsed += Time.deltaTime;
-
-            float t = Mathf.Clamp01(
-                elapsed / duration
-            );
-
-            float height = Mathf.Sin(
-                t * Mathf.PI
-            ) * _jumpHeight;
-
-            _playerVisual.localPosition =
-                initialPosition + Vector3.up * height;
-
             yield return null;
         }
 
-        _playerVisual.localPosition = initialPosition;
+        if (!damageApplied)
+            DealDamage();
+
+        RestorePhoebe();
     }
 
+    private void DealDamage()
+    {
+        if (_encounter != null)
+            _encounter.ApplyIvyDamage();
+        else
+            Debug.LogError("IvyZone31: Encounter is not assigned.", this);
+    }
 
-    
-    
+    private void RestorePhoebe()
+    {
+        if (!_captureActive)
+            return;
 
-    private IEnumerator Search(Vector3 lastKnownPosition)
+        if (_phoebeSprite != null)
+            _phoebeSprite.color = _normalColor;
+
+        if (_lanternAim != null && _aimWasEnabled)
+            _lanternAim.enabled = true;
+
+        if (_phoebeMovement != null && !_movementWasLocked)
+            _phoebeMovement.SetMovementLocked(false);
+
+        if (_animator != null && _animatorWasPaused)
+            _animator.speed = _animatorSpeedBeforeCapture;
+
+        _animatorWasPaused = false;
+        _captureActive = false;
+    }
+
+    private void OnDisable()
+    {
+        RestorePhoebe();
+        RestoreIvyColliders();
+    }
+
+    private void DisableIvyColliders()
+    {
+        _ivyColliders = GetComponentsInChildren<Collider2D>(true);
+        _originalColliderStates = new bool[_ivyColliders.Length];
+
+        for (int i = 0; i < _ivyColliders.Length; i++)
+        {
+            Collider2D collider = _ivyColliders[i];
+
+            if (collider == null)
+                continue;
+
+            _originalColliderStates[i] = collider.enabled;
+            collider.enabled = false;
+        }
+    }
+
+    private void RestoreIvyColliders()
+    {
+        if (_ivyColliders == null || _originalColliderStates == null)
+            return;
+
+        for (int i = 0; i < _ivyColliders.Length; i++)
+        {
+            if (_ivyColliders[i] != null)
+                _ivyColliders[i].enabled = _originalColliderStates[i];
+        }
+
+        _ivyColliders = null;
+        _originalColliderStates = null;
+    }
+
+    private IEnumerator Search(
+        Vector3 lastKnownPosition,
+        System.Action<bool> onFinished)
     {
         Camera cameraToUse = _gameCamera != null
             ? _gameCamera
@@ -432,6 +490,12 @@ public class IvyZone31 : MonoBehaviour
 
         while (elapsed < maxTravelDuration)
         {
+            if (!_hiding.IsHiding)
+            {
+                onFinished(true);
+                yield break;
+            }
+
             if (Vector2.Distance(
                 transform.position,
                 searchPosition
@@ -454,9 +518,22 @@ public class IvyZone31 : MonoBehaviour
 
         PlayAnimation("IvyGhost_Searching");
 
-        yield return new WaitForSeconds(
-            Mathf.Max(0f, _searchDuration)
-        );
+        float searchElapsed = 0f;
+        float searchDuration = Mathf.Max(0f, _searchDuration);
+
+        while (searchElapsed < searchDuration)
+        {
+            if (!_hiding.IsHiding)
+            {
+                onFinished(true);
+                yield break;
+            }
+
+            searchElapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        onFinished(false);
     }
 
   
