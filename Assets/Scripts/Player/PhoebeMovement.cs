@@ -15,12 +15,16 @@ public class PhoebeMovement : MonoBehaviour
     [Header("Lantern")]
     [FormerlySerializedAs("takeOutClip")]
     [SerializeField] private AnimationClip _takeOutClip;
+
     [FormerlySerializedAs("takeInClip")]
     [SerializeField] private AnimationClip _takeInClip;
+
     [FormerlySerializedAs("lanternLight")]
     [SerializeField] private Light2D _lanternLight;
+
     [FormerlySerializedAs("maxLightIntensity")]
     [SerializeField] private float _maxLightIntensity = 0.8f;
+
     [FormerlySerializedAs("lightFadeDuration")]
     [SerializeField] private float _lightFadeDuration = 0.5f;
 
@@ -29,6 +33,7 @@ public class PhoebeMovement : MonoBehaviour
     private InputAction _moveAction;
     private InputAction _lanternAction;
     private Animator _animator;
+    private LanternEnergy _lanternEnergy;
 
     private Vector2 _movement;
     private Vector2 _previousInput;
@@ -50,6 +55,7 @@ public class PhoebeMovement : MonoBehaviour
         _rb = GetComponent<Rigidbody2D>();
         _playerInput = GetComponent<PlayerInput>();
         _animator = GetComponent<Animator>();
+        _lanternEnergy = GetComponent<LanternEnergy>();
 
         _moveAction = _playerInput.actions.FindAction("Move");
         _lanternAction = _playerInput.actions.FindAction("Lantern");
@@ -100,9 +106,13 @@ public class PhoebeMovement : MonoBehaviour
         if (input.x != 0 && input.y != 0)
         {
             if (_preferHorizontal)
+            {
                 _movement.y = 0;
+            }
             else
+            {
                 _movement.x = 0;
+            }
         }
 
         _movement = Vector2.ClampMagnitude(_movement, 1f);
@@ -113,7 +123,9 @@ public class PhoebeMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        _rb.MovePosition(_rb.position + _movement * _moveSpeed * Time.fixedDeltaTime);
+        _rb.MovePosition(
+            _rb.position + _movement * _moveSpeed * Time.fixedDeltaTime
+        );
     }
 
     private void OnDisable()
@@ -146,10 +158,28 @@ public class PhoebeMovement : MonoBehaviour
         UpdateAnimation();
     }
 
+    public bool TryPutAwayLantern()
+    {
+        if (_isLanternAnimating)
+        {
+            return false;
+        }
+
+        if (!_hasLantern)
+        {
+            return true;
+        }
+
+        StartCoroutine(TakeInLantern());
+        return true;
+    }
+
     private void UpdateAnimation()
     {
         if (_animator == null)
+        {
             return;
+        }
 
         if (_movement.sqrMagnitude > 0.001f)
         {
@@ -164,21 +194,28 @@ public class PhoebeMovement : MonoBehaviour
         }
 
         string prefix = _hasLantern ? "Lantern_" : "";
-        string state = _movement.sqrMagnitude > 0.001f ? "Walk_" : "Idle_";
+        string state = _movement.sqrMagnitude > 0.001f
+            ? "Walk_"
+            : "Idle_";
 
         PlayAnimation(prefix + state + _facingDirection);
     }
 
     private void ToggleLantern()
     {
-        if (!GameState.HasLantern)
+        if (!GameState.HasLantern || _isLanternAnimating)
+        {
             return;
-
-        if (_isLanternAnimating)
-            return;
+        }
 
         if (!_hasLantern)
         {
+            if (_lanternEnergy != null &&
+                _lanternEnergy.CurrentEnergy <= 0f)
+            {
+                return;
+            }
+
             StartCoroutine(TakeOutLantern());
         }
         else
@@ -195,13 +232,31 @@ public class PhoebeMovement : MonoBehaviour
 
         PlayAnimation("TakeOut_Down");
 
-        float duration = _takeOutClip != null ? _takeOutClip.length : 0.5f;
+        float duration = _takeOutClip != null
+            ? _takeOutClip.length
+            : 0.5f;
 
-        float fadeDuration = Mathf.Min(Mathf.Max(_lightFadeDuration, 0f), duration);
+        float fadeDuration = Mathf.Min(
+            Mathf.Max(_lightFadeDuration, 0f),
+            duration
+        );
+
         float waitTime = Mathf.Max(0f, duration - fadeDuration);
 
         if (waitTime > 0f)
+        {
             yield return new WaitForSeconds(waitTime);
+        }
+
+        if (_lanternEnergy != null &&
+            _lanternEnergy.CurrentEnergy <= 0f)
+        {
+            _hasLantern = false;
+            _isLanternAnimating = false;
+            _currentAnimation = "";
+            UpdateAnimation();
+            yield break;
+        }
 
         if (_lanternLight != null)
         {
@@ -227,21 +282,33 @@ public class PhoebeMovement : MonoBehaviour
 
         PlayAnimation("TakeIn_Down");
 
-        float duration = _takeInClip != null ? _takeInClip.length : 0.5f;
+        float duration = _takeInClip != null
+            ? _takeInClip.length
+            : 0.5f;
 
-        float fadeDuration = Mathf.Min(Mathf.Max(_lightFadeDuration, 0f), duration);
+        float fadeDuration = Mathf.Min(
+            Mathf.Max(_lightFadeDuration, 0f),
+            duration
+        );
 
-        yield return StartCoroutine(FadeLight(0f, fadeDuration));
-        
+        yield return StartCoroutine(
+            FadeLight(0f, fadeDuration)
+        );
+
         if (_lanternLight != null)
         {
             _lanternLight.enabled = false;
         }
 
-        float remainingTime = Mathf.Max(0f, duration - fadeDuration);
+        float remainingTime = Mathf.Max(
+            0f,
+            duration - fadeDuration
+        );
 
         if (remainingTime > 0f)
+        {
             yield return new WaitForSeconds(remainingTime);
+        }
 
         _hasLantern = false;
         _isLanternAnimating = false;
@@ -255,7 +322,9 @@ public class PhoebeMovement : MonoBehaviour
         if (_lanternLight == null)
         {
             if (duration > 0f)
+            {
                 yield return new WaitForSeconds(duration);
+            }
 
             yield break;
         }
@@ -264,7 +333,7 @@ public class PhoebeMovement : MonoBehaviour
 
         if (duration <= 0f)
         {
-            _lanternLight.intensity = targetIntensity;
+            _lanternLight.intensity = GetAllowedIntensity(targetIntensity);
             yield break;
         }
 
@@ -277,21 +346,44 @@ public class PhoebeMovement : MonoBehaviour
             float t = Mathf.Clamp01(elapsed / duration);
             t = t * t * (3f - 2f * t);
 
-            _lanternLight.intensity = Mathf.Lerp(startIntensity, targetIntensity, t);
+            float intensity = Mathf.Lerp(
+                startIntensity,
+                targetIntensity,
+                t
+            );
+
+            _lanternLight.intensity = GetAllowedIntensity(intensity);
 
             yield return null;
         }
 
-        _lanternLight.intensity = targetIntensity;
+        _lanternLight.intensity = GetAllowedIntensity(targetIntensity);
+    }
+
+    private float GetAllowedIntensity(float intensity)
+    {
+        if (_lanternEnergy == null)
+        {
+            return intensity;
+        }
+
+        return Mathf.Min(
+            intensity,
+            _maxLightIntensity * _lanternEnergy.NormalizedEnergy
+        );
     }
 
     private void PlayAnimation(string animationName)
     {
         if (_animator == null)
+        {
             return;
+        }
 
         if (_currentAnimation == animationName)
+        {
             return;
+        }
 
         _animator.Play(animationName);
         _currentAnimation = animationName;

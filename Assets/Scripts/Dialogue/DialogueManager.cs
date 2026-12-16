@@ -2,8 +2,9 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public class DialogueManager : MonoBehaviour
 {
@@ -24,6 +25,18 @@ public class DialogueManager : MonoBehaviour
     [SerializeField] private GameObject _phoebePortrait;
     [SerializeField] private PhoebePortraitController _portraitController;
 
+    [Header("Cutscene Portraits")]
+    [SerializeField] private GameObject _cutscenePortraits;
+    [SerializeField] private Image _cutscenePhoebeImage;
+    [SerializeField] private PhoebePortraitController _cutscenePhoebeController;
+    [SerializeField] private Image _cutsceneIvyImage;
+
+    [Header("Cutscene Portrait Focus")]
+    [SerializeField] private float _focusTransitionDuration = 0.2f;
+    [SerializeField] private float _activePortraitScale = 1.04f;
+    [SerializeField] private Color _inactivePortraitColor =
+        new Color(0.46f, 0.46f, 0.52f, 1f);
+
     [Header("Player")]
     [SerializeField] private PhoebeMovement _playerMovement;
 
@@ -34,26 +47,38 @@ public class DialogueManager : MonoBehaviour
     private Action _onYes;
     private Action _onNo;
     private Coroutine _typingCoroutine;
+    private Coroutine _focusCoroutine;
+    private InputAction _continueInputAction;
+
     private bool _wasMovementEnabled;
     private bool _isTyping;
+    private bool _cutscenePortraitsActive;
+    private bool _cutsceneLineAcknowledged;
     private int _dialogueStartFrame;
+    private int _lastContinueFrame = -1;
+
+    private Vector3 _phoebeBaseScale;
+    private Vector3 _ivyBaseScale;
 
     public bool IsOpen { get; private set; }
+    public bool CutsceneLineAcknowledged => _cutsceneLineAcknowledged;
 
     private void Awake()
     {
         if (Instance != null && Instance != this)
         {
-            Debug.LogWarning(
-                "Another DialogueManager already exists.",
-                this
-            );
-
+            Debug.LogWarning("Another DialogueManager already exists.", this);
             enabled = false;
             return;
         }
 
         Instance = this;
+
+        _continueInputAction = new InputAction(
+            "DialogueContinue",
+            InputActionType.Button,
+            "<Keyboard>/space"
+        );
 
         _continueButton.onClick.AddListener(ContinueDialogue);
         _yesButton.onClick.AddListener(ChooseYes);
@@ -65,38 +90,119 @@ public class DialogueManager : MonoBehaviour
         {
             _phoebePortrait.SetActive(false);
         }
+
+        if (_cutscenePortraits != null)
+        {
+            _cutscenePortraits.SetActive(false);
+        }
+    }
+
+    private void OnEnable()
+    {
+        _continueInputAction?.Enable();
+    }
+
+    private void OnDisable()
+    {
+        _continueInputAction?.Disable();
     }
 
     private void Update()
     {
-        if (!IsOpen || Keyboard.current == null)
+        if (!IsOpen || _continueButton == null ||
+            !_continueButton.gameObject.activeInHierarchy)
         {
             return;
         }
 
-        if (Time.frameCount == _dialogueStartFrame)
-        {
-            return;
-        }
-
-        if (!_continueButton.gameObject.activeInHierarchy)
-        {
-            return;
-        }
-
-        if (Keyboard.current.spaceKey.wasPressedThisFrame)
+        if (_continueInputAction != null &&
+            _continueInputAction.WasPressedThisFrame())
         {
             ContinueDialogue();
         }
     }
 
+    public bool BeginCutscenePortraits()
+    {
+        if (_cutscenePortraitsActive)
+        {
+            return true;
+        }
+
+        if (_cutscenePortraits == null ||
+            _cutscenePhoebeImage == null ||
+            _cutsceneIvyImage == null ||
+            _cutscenePhoebeController == null)
+        {
+            Debug.LogWarning(
+                "DialogueManager: Cutscene portrait references are missing.",
+                this
+            );
+            return false;
+        }
+
+        _cutscenePortraitsActive = true;
+        _cutsceneLineAcknowledged = false;
+
+        if (_phoebePortrait != null)
+        {
+            _phoebePortrait.SetActive(false);
+        }
+
+        _phoebeBaseScale = _cutscenePhoebeImage.rectTransform.localScale;
+        _ivyBaseScale = _cutsceneIvyImage.rectTransform.localScale;
+
+        _cutscenePortraits.SetActive(true);
+
+        CanvasGroup group = _cutscenePortraits.GetComponent<CanvasGroup>();
+
+        if (group != null)
+        {
+            group.alpha = 1f;
+            group.blocksRaycasts = false;
+        }
+
+        _cutscenePhoebeImage.gameObject.SetActive(true);
+        _cutsceneIvyImage.gameObject.SetActive(true);
+
+        _cutscenePhoebeImage.color = Color.white;
+        _cutsceneIvyImage.color = _inactivePortraitColor;
+
+        _cutscenePhoebeImage.rectTransform.localScale =
+            _phoebeBaseScale * _activePortraitScale;
+
+        _cutsceneIvyImage.rectTransform.localScale = _ivyBaseScale;
+
+        return true;
+    }
+
+    public void EndCutscenePortraits()
+    {
+        StopFocusAnimation();
+        _cutscenePortraitsActive = false;
+        _cutsceneLineAcknowledged = false;
+
+        if (_cutscenePhoebeImage != null)
+        {
+            _cutscenePhoebeImage.color = Color.white;
+            _cutscenePhoebeImage.rectTransform.localScale = _phoebeBaseScale;
+        }
+
+        if (_cutsceneIvyImage != null)
+        {
+            _cutsceneIvyImage.color = Color.white;
+            _cutsceneIvyImage.rectTransform.localScale = _ivyBaseScale;
+        }
+
+        if (_cutscenePortraits != null)
+        {
+            _cutscenePortraits.SetActive(false);
+        }
+    }
+
     public void ShowDialogue(string speaker, string message)
     {
-        ShowDialogue(
-            speaker,
-            message,
-            PhoebeExpression.Neutral
-        );
+        ShowDialogue(speaker, message, PhoebeExpression.Neutral);
     }
 
     public void ShowDialogue(
@@ -108,12 +214,18 @@ public class DialogueManager : MonoBehaviour
         StopTyping();
 
         _dialogueStartFrame = Time.frameCount;
+        _cutsceneLineAcknowledged = false;
 
         _speakerName.text = speaker;
         _dialogueText.text = message ?? "";
 
         _continueButton.gameObject.SetActive(true);
         _choicePanel.SetActive(false);
+
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
 
         UpdatePortrait(speaker, expression);
 
@@ -122,6 +234,11 @@ public class DialogueManager : MonoBehaviour
 
         _isTyping = true;
         _typingCoroutine = StartCoroutine(TypeDialogue());
+    }
+
+    public void ShowIvyDialogue(string speaker, string message)
+    {
+        ShowDialogue(speaker, message, PhoebeExpression.Neutral);
     }
 
     public void ShowChoice(
@@ -189,20 +306,28 @@ public class DialogueManager : MonoBehaviour
 
     private void ContinueDialogue()
     {
-        if (!IsOpen ||
-            !_continueButton.gameObject.activeInHierarchy)
+        if (!IsOpen || !_continueButton.gameObject.activeInHierarchy)
         {
             return;
         }
 
-        if (Time.frameCount == _dialogueStartFrame)
+        if (Time.frameCount == _dialogueStartFrame ||
+            Time.frameCount == _lastContinueFrame)
         {
             return;
         }
+
+        _lastContinueFrame = Time.frameCount;
 
         if (_isTyping)
         {
             FinishTyping();
+            return;
+        }
+
+        if (_cutscenePortraitsActive)
+        {
+            _cutsceneLineAcknowledged = true;
             return;
         }
 
@@ -230,18 +355,106 @@ public class DialogueManager : MonoBehaviour
         string speaker,
         PhoebeExpression expression)
     {
-        if (_phoebePortrait == null)
+        bool phoebeSpeaking = speaker == "Phoebe";
+
+        if (_cutscenePortraitsActive)
         {
+            if (_phoebePortrait != null)
+            {
+                _phoebePortrait.SetActive(false);
+            }
+
+            if (phoebeSpeaking && _cutscenePhoebeController != null)
+            {
+                _cutscenePhoebeController.SetExpression(expression);
+            }
+
+            StopFocusAnimation();
+
+            _focusCoroutine = StartCoroutine(
+                AnimatePortraitFocus(phoebeSpeaking)
+            );
+
             return;
         }
 
-        bool showPhoebe = speaker == "Phoebe";
+        if (_phoebePortrait != null)
+        {
+            _phoebePortrait.SetActive(phoebeSpeaking);
+        }
 
-        _phoebePortrait.SetActive(showPhoebe);
-
-        if (showPhoebe && _portraitController != null)
+        if (phoebeSpeaking && _portraitController != null)
         {
             _portraitController.SetExpression(expression);
+        }
+    }
+
+    private IEnumerator AnimatePortraitFocus(bool phoebeSpeaking)
+    {
+        float duration = Mathf.Max(0.01f, _focusTransitionDuration);
+
+        Color phoebeStart = _cutscenePhoebeImage.color;
+        Color ivyStart = _cutsceneIvyImage.color;
+
+        Vector3 phoebeScaleStart =
+            _cutscenePhoebeImage.rectTransform.localScale;
+
+        Vector3 ivyScaleStart =
+            _cutsceneIvyImage.rectTransform.localScale;
+
+        Color phoebeTarget = phoebeSpeaking
+            ? Color.white
+            : _inactivePortraitColor;
+
+        Color ivyTarget = phoebeSpeaking
+            ? _inactivePortraitColor
+            : Color.white;
+
+        Vector3 phoebeScaleTarget = _phoebeBaseScale *
+            (phoebeSpeaking ? _activePortraitScale : 1f);
+
+        Vector3 ivyScaleTarget = _ivyBaseScale *
+            (phoebeSpeaking ? 1f : _activePortraitScale);
+
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            float t = Mathf.Clamp01(elapsed / duration);
+            t = 1f - Mathf.Pow(1f - t, 3f);
+
+            _cutscenePhoebeImage.color =
+                Color.Lerp(phoebeStart, phoebeTarget, t);
+
+            _cutsceneIvyImage.color =
+                Color.Lerp(ivyStart, ivyTarget, t);
+
+            _cutscenePhoebeImage.rectTransform.localScale =
+                Vector3.Lerp(phoebeScaleStart, phoebeScaleTarget, t);
+
+            _cutsceneIvyImage.rectTransform.localScale =
+                Vector3.Lerp(ivyScaleStart, ivyScaleTarget, t);
+
+            yield return null;
+        }
+
+        _cutscenePhoebeImage.color = phoebeTarget;
+        _cutsceneIvyImage.color = ivyTarget;
+
+        _cutscenePhoebeImage.rectTransform.localScale = phoebeScaleTarget;
+        _cutsceneIvyImage.rectTransform.localScale = ivyScaleTarget;
+
+        _focusCoroutine = null;
+    }
+
+    private void StopFocusAnimation()
+    {
+        if (_focusCoroutine != null)
+        {
+            StopCoroutine(_focusCoroutine);
+            _focusCoroutine = null;
         }
     }
 
@@ -275,6 +488,11 @@ public class DialogueManager : MonoBehaviour
         IsOpen = false;
         _dialoguePanel.SetActive(false);
 
+        if (_cutscenePortraitsActive)
+        {
+            EndCutscenePortraits();
+        }
+
         if (_phoebePortrait != null)
         {
             _phoebePortrait.SetActive(false);
@@ -306,6 +524,10 @@ public class DialogueManager : MonoBehaviour
     private void OnDestroy()
     {
         StopTyping();
+        StopFocusAnimation();
+
+        _continueInputAction?.Disable();
+        _continueInputAction?.Dispose();
 
         if (Instance == this)
         {

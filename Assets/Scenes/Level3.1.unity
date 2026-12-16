@@ -5947,8 +5947,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Zone31Opening
   _fadeGroup: {fileID: 2055752561}
   _fadeImage: {fileID: 2055752558}
-  _blackHoldDuration: 0.35
-  _fadeDuration: 1.5
+  _blackHoldDuration: 3
+  _fadeDuration: 2
   _phoebeMovement: {fileID: 1675458844}
   _playerBody: {fileID: 2051904410}
 --- !u!114 &862541325
@@ -6012,7 +6012,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 0
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 200
+  m_SortingOrder: 500
   m_TargetDisplay: 0
 --- !u!224 &862541328
 RectTransform:
@@ -53922,7 +53922,7 @@ CanvasGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2055752557}
   m_Enabled: 1
-  m_Alpha: 0
+  m_Alpha: 1
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0

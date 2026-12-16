@@ -73,6 +73,20 @@ public class Zone31Opening : MonoBehaviour
             dialogue.ShowDialogue(
                 "Phoebe",
                 "My lantern... Argh, I can't see anything.",
+                PhoebeExpression.Serious);
+
+            yield return new WaitUntil(() => !dialogue.IsOpen);
+
+            dialogue.ShowDialogue(
+                "Phoebe",
+                "Wait what...Where am i?? What is this strange place..",
+                PhoebeExpression.Worried);
+
+            yield return new WaitUntil(() => !dialogue.IsOpen);
+
+            dialogue.ShowDialogue(
+                "Phoebe",
+                "That ghost...It definetely won't leave me alone...",
                 PhoebeExpression.Worried);
 
             yield return new WaitUntil(() => !dialogue.IsOpen);
@@ -80,7 +94,7 @@ public class Zone31Opening : MonoBehaviour
             dialogue.ShowDialogue(
                 "Phoebe",
                 "I need to find shards to fix my lantern.",
-                PhoebeExpression.Worried);
+                PhoebeExpression.Serious);
 
             yield return new WaitUntil(() => !dialogue.IsOpen);
         }
