@@ -30,6 +30,9 @@ public class IvyForestEnemy : MonoBehaviour
     [SerializeField] private float _exposureRecoveryPerSecond = 0.75f;
     [SerializeField] private LayerMask _beamObstacles;
 
+    [Header("Dispel Sound Timing")]
+    [SerializeField] private float _dispelSoundLeadTime = 1.25f;
+
     [Header("Appearance")]
     [SerializeField] private float _appearDuration = 0.35f;
     [SerializeField] private float _disappearDuration = 0.5f;
@@ -40,6 +43,7 @@ public class IvyForestEnemy : MonoBehaviour
     private float _exposure;
     private float _age;
     private bool _isDisappearing;
+    private bool _hasPlayedDispelSound;
 
     private void Awake()
     {
@@ -97,6 +101,21 @@ public class IvyForestEnemy : MonoBehaviour
         if (isLit)
         {
             _exposure += Time.deltaTime;
+
+            float soundExposureThreshold = Mathf.Max(
+                0.05f,
+                _secondsToDispel - Mathf.Max(0f, _dispelSoundLeadTime)
+            );
+
+            if (!_hasPlayedDispelSound && _exposure >= soundExposureThreshold)
+            {
+                _hasPlayedDispelSound = true;
+
+                if (SfxManager.Instance != null)
+                {
+                    SfxManager.Instance.PlayIvyDispel();
+                }
+            }
         }
         else
         {

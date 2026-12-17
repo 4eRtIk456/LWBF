@@ -321,6 +321,9 @@ public static MemoryVNLine[] GetLines(int memoryIndex)
                 "I was too stubborn to follow her right away."),
 
             Line(MemorySpeaker.Narration,
+                "When I finally went looking for her, she was already gone."),
+
+            Line(MemorySpeaker.Narration,
                 "I shouldn't have said those things."),
 
             Line(MemorySpeaker.Narration,
@@ -362,7 +365,7 @@ public static MemoryVNLine[] GetLines(int memoryIndex)
                 "This is the forest I'm standing in right now."),
 
             Line(MemorySpeaker.Phoebe,
-                "...Hello? Who's there?", "Worried"),
+                "You again?! Haven't you done enough?!", "Angry"),
 
             Line(MemorySpeaker.Unknown,
                 "You finally remembered."),
@@ -409,8 +412,11 @@ public static MemoryVNLine[] GetLines(int memoryIndex)
             Line(MemorySpeaker.Phoebe,
                 "...Ivy? Is it really you?", "Shocked"),
 
+            Line(MemorySpeaker.Phoebe,
+                "Wait... You're the ghost who broke my lantern?!", "Shocked"),
+
             Line(MemorySpeaker.Ivy,
-                "You remember me now?", "Sad"),
+                "So... you finally remember what happened that night?", "Sad"),
 
             Line(MemorySpeaker.Phoebe,
                 "Of course I remember you! I looked everywhere for you...", "Shocked"),

@@ -270,6 +270,11 @@ public class Zone2FinaleTrigger : MonoBehaviour
         startColor.a = 0f;
         ivyRenderer.color = startColor;
 
+        if (SfxManager.Instance != null)
+        {
+            SfxManager.Instance.PlayIvySilhouetteAppear();
+        }
+
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, _ivyAppearDuration);
 
@@ -431,6 +436,12 @@ public class Zone2FinaleTrigger : MonoBehaviour
         );
 
         _lanternImage.sprite = _lanternBrokenSprite;
+
+        if (SfxManager.Instance != null)
+        {
+            SfxManager.Instance.PlayLanternBreak();
+        }
+
         BreakPhoebesLantern();
 
         yield return StartCoroutine(ScatterShards());

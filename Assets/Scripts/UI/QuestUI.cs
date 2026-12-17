@@ -3,6 +3,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 public class QuestUI : MonoBehaviour
 {
@@ -50,7 +51,8 @@ public class QuestUI : MonoBehaviour
             _journalText == null ||
             _journalAnimator == null ||
             _openingClip == null ||
-            _closingClip == null)
+            _closingClip == null ||
+            _journalTextCanvasGroup == null)
         {
             Debug.LogError(
                 "QuestUI: Missing references in Inspector!",
@@ -59,6 +61,11 @@ public class QuestUI : MonoBehaviour
 
             enabled = false;
             return;
+        }
+
+        if (transform.localScale == Vector3.zero)
+        {
+            transform.localScale = Vector3.one;
         }
 
         _notificationPosition =
@@ -138,11 +145,6 @@ public class QuestUI : MonoBehaviour
         }
 
         if (!qPressed)
-        {
-            return;
-        }
-
-        if (!GameState.HasFinishedMorningIntro)
         {
             return;
         }
@@ -382,7 +384,18 @@ public class QuestUI : MonoBehaviour
             );
         }
 
-        if (GameState.HasLantern)
+        bool isForestLevel =
+            SceneManager.GetActiveScene().name.StartsWith("Level");
+
+        bool showIngredients =
+            GameState.HasLantern ||
+            GameState.HasFirstIngredient ||
+            GameState.GhostMushroomCount > 0 ||
+            GameState.HasSecondIngredient ||
+            GameState.HasThirdIngredient ||
+            isForestLevel;
+
+        if (showIngredients)
         {
             AddQuest(
                 text,
@@ -398,7 +411,7 @@ public class QuestUI : MonoBehaviour
 
             AddQuest(
                 text,
-                "Find 3rd Ingredient",
+                "Find Anima",
                 GameState.HasThirdIngredient
             );
         }
@@ -412,6 +425,11 @@ public class QuestUI : MonoBehaviour
                 "Brew the potion",
                 false
             );
+        }
+
+        if (text.Length == 0)
+        {
+            text.AppendLine("No active quests yet.");
         }
 
         _journalText.text = text.ToString();

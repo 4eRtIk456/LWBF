@@ -214,7 +214,7 @@ public static class GameState
                 {
                     return "Collect Ghost Mushrooms (" + GhostMushroomCount + "/3)";
                 }
-                return "Find the 3rd ingredient";
+                return "Find Anima";
 
             case QuestStage.BrewPotion:
                 return "Brew the potion";

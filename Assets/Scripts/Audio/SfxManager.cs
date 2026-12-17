@@ -19,6 +19,21 @@ public class SfxManager : MonoBehaviour
     [SerializeField] private AudioClip _ivyBloodSplatter;
     [SerializeField] private AudioClip _phoebeHeartbeat;
 
+    [Header("Zone 2 Sounds")]
+    [SerializeField] private AudioClip _lanternBreak;
+    [Range(0f, 1f)]
+    [SerializeField] private float _lanternBreakVolume = 0.9f;
+    [SerializeField] private AudioClip _ingredientPickup;
+    [Range(0f, 1f)]
+    [SerializeField] private float _ingredientPickupVolume = 0.7f;
+    [SerializeField] private AudioClip _ivyDispel;
+    [Range(0f, 1f)]
+    [SerializeField] private float _ivyDispelVolume = 0.7f;
+
+    [SerializeField] private AudioClip _ivySilhouetteAppear;
+    [Range(0f, 1f)]
+    [SerializeField] private float _ivySilhouetteAppearVolume = 0.85f;
+
     private AudioSource _audioSource;
 
     private void Awake()
@@ -79,14 +94,34 @@ public class SfxManager : MonoBehaviour
         Play(_phoebeHeartbeat);
     }
 
-    private void Play(AudioClip clip)
+    public void PlayLanternBreak()
+    {
+        Play(_lanternBreak, _lanternBreakVolume);
+    }
+
+    public void PlayIngredientPickup()
+    {
+        Play(_ingredientPickup, _ingredientPickupVolume);
+    }
+
+    public void PlayIvyDispel()
+    {
+        Play(_ivyDispel, _ivyDispelVolume);
+    }
+
+    public void PlayIvySilhouetteAppear()
+    {
+        Play(_ivySilhouetteAppear, _ivySilhouetteAppearVolume);
+    }
+
+    private void Play(AudioClip clip, float volume = 1f)
     {
         if (clip == null || _audioSource == null)
         {
             return;
         }
 
-        _audioSource.PlayOneShot(clip);
+        _audioSource.PlayOneShot(clip, volume);
     }
 
     private void OnDestroy()

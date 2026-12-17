@@ -115,8 +115,13 @@ public class DialogueManager : MonoBehaviour
             return;
         }
 
-        if (_continueInputAction != null &&
-            _continueInputAction.WasPressedThisFrame())
+        bool spacePressed = Keyboard.current != null &&
+            Keyboard.current.spaceKey.wasPressedThisFrame;
+
+        bool actionPressed = _continueInputAction != null &&
+            _continueInputAction.WasPressedThisFrame();
+
+        if (spacePressed || actionPressed)
         {
             ContinueDialogue();
         }

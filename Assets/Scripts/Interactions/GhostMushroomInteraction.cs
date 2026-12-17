@@ -94,6 +94,11 @@ public class GhostMushroomInteraction : MonoBehaviour
         _collected = true;
         SetPromptVisible(false);
 
+        if (SfxManager.Instance != null)
+        {
+            SfxManager.Instance.PlayIngredientPickup();
+        }
+
         int count = GameState.GhostMushroomCount;
 
         string message = count switch

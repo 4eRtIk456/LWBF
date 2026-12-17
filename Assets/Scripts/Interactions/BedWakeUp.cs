@@ -20,6 +20,9 @@ public class BedWakeUp : MonoBehaviour
     [SerializeField] private NewCameraFollow _cameraFollow;
     [SerializeField] private Transform _sleepingCameraPoint;
 
+    [Header("Opening Narration")]
+    [SerializeField] private HouseOpeningNarration _openingNarration;
+
     [Header("Interaction")]
     [SerializeField] private GameObject _interactionPrompt;
 
@@ -277,7 +280,21 @@ public class BedWakeUp : MonoBehaviour
     {
         BeginSleeping();
 
-        yield return new WaitForSeconds(_sleepDuration);
+        bool playOpening =
+            !_returnedFromOutside &&
+            !GameState.HasFinishedMorningIntro &&
+            _openingNarration != null &&
+            _openingNarration.CanPlay &&
+            !_openingNarration.HasPlayed;
+
+        if (playOpening)
+        {
+            yield return _openingNarration.PlayOpening();
+        }
+        else
+        {
+            yield return new WaitForSeconds(_sleepDuration);
+        }
 
         if (_zzz != null)
             _zzz.SetActive(false);
@@ -303,6 +320,11 @@ public class BedWakeUp : MonoBehaviour
 
         if (_cameraFollow != null)
             _cameraFollow.SetTarget(_player.transform);
+
+        if (playOpening)
+        {
+            yield return _openingNarration.RevealAfterWake();
+        }
 
         if (!GameState.HasFinishedMorningIntro)
         {
