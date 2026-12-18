@@ -48,6 +48,7 @@ public class IvyGhostAppearance : MonoBehaviour
         _animator.Update(0f);
 
         StartGhostAudio();
+        StartCoroutine(AppearanceZoom());
     }
 
     public void Appear()
@@ -69,6 +70,22 @@ public class IvyGhostAppearance : MonoBehaviour
         StartGhostAudio();
 
         StartCoroutine(HideAfterAnimation());
+    }
+
+    private IEnumerator AppearanceZoom()
+    {
+        Camera camera=Camera.main;
+        if(camera==null || !camera.orthographic) yield break;
+        float original=camera.orthographicSize;
+        float time=0f;
+        while(time<1.25f && camera!=null)
+        {
+            time+=Time.deltaTime;
+            float zoom=Mathf.Sin(Mathf.Clamp01(time/1.25f)*Mathf.PI)*.22f;
+            camera.orthographicSize=Mathf.Max(.2f,original-zoom);
+            yield return null;
+        }
+        if(camera!=null)camera.orthographicSize=original;
     }
 
     private void StartGhostAudio()

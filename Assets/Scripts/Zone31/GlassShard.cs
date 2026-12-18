@@ -14,6 +14,7 @@ public class GlassShard : MonoBehaviour
     {
         if (_interactionPrompt != null)
             _interactionPrompt.SetActive(false);
+        if (GameState.HasShard(gameObject.name)) gameObject.SetActive(false);
     }
 
     private void Update()
@@ -21,7 +22,7 @@ public class GlassShard : MonoBehaviour
         if (_isCollected || !_playerNearby)
             return;
 
-        if (_encounter == null || !_encounter.CanCollectShard)
+        if ((DialogueManager.Instance != null && DialogueManager.Instance.IsOpen) || _encounter == null || !_encounter.CanCollectShard)
             return;
 
         if (Keyboard.current != null &&
@@ -61,7 +62,7 @@ public class GlassShard : MonoBehaviour
         if (_encounter == null)
             return;
 
-        if (!_encounter.TryCollectShard())
+        if (!_encounter.TryCollectShard(gameObject.name))
             return;
 
         _isCollected = true;

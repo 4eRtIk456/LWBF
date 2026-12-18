@@ -154,6 +154,12 @@ public class IvyForestEnemy : MonoBehaviour
         float exposureRatio = Mathf.Clamp01(_exposure / Mathf.Max(_secondsToDispel, 0.01f));
         Color color = Color.Lerp(_originalColor, new Color(0.7f, 0.95f, 1f, _originalColor.a), exposureRatio);
         float appearing = Mathf.Clamp01(_age / Mathf.Max(0.01f, _appearDuration));
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Level2" && _age < 1.1f)
+        {
+            float reveal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.2f, 1.1f, _age));
+            color = Color.Lerp(new Color(.25f,.12f,.36f,_originalColor.a), color, reveal);
+            appearing *= Mathf.Lerp(.45f,1f,reveal);
+        }
         color.a = _originalColor.a * appearing;
         _spriteRenderer.color = color;
 

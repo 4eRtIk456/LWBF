@@ -40,6 +40,8 @@ public class Zone31Encounter : MonoBehaviour
 
     private void Start()
     {
+        _collectedShards = GameState.ShardCount;
+        _hasShownWarning = _collectedShards > 0;
         if (_ivy != null)
             _ivy.gameObject.SetActive(false);
 
@@ -54,7 +56,7 @@ public class Zone31Encounter : MonoBehaviour
 
         if (_lanternEnergy != null)
         {
-            _lanternEnergy.ApplySavedEnergy(0f);
+            if (!CheckpointSaveManager.Restoring) _lanternEnergy.ApplySavedEnergy(0f);
         }
         else
         {
@@ -65,13 +67,14 @@ public class Zone31Encounter : MonoBehaviour
         }
     }
 
-    public bool TryCollectShard()
+    public bool TryCollectShard(string shardId)
     {
-        if (!CanCollectShard)
+        if (!CanCollectShard || GameState.HasShard(shardId))
             return false;
 
         _isEncounterRunning = true;
         _collectedShards++;
+        GameState.CollectShard(shardId);
 
         RestoreShardEnergy();
 
@@ -165,6 +168,7 @@ public class Zone31Encounter : MonoBehaviour
         StopChaseMusic();
 
         _isEncounterRunning = false;
+        CheckpointSaveManager.Instance?.RequestAutosave();
     }
 
     private void StartChaseMusic()

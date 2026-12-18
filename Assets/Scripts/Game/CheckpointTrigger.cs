@@ -29,6 +29,6 @@ public class CheckpointTrigger : MonoBehaviour
             ? _savePoint.position
             : transform.position;
 
-        CheckpointSaveManager.Instance.SaveCheckpoint(savePosition);
+        CheckpointSaveManager.Instance.RequestAutosaveAt(savePosition);
     }
 }

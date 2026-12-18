@@ -380,7 +380,7 @@ public class Zone32VisualEffects : MonoBehaviour
         {
             _forestProgress = Mathf.MoveTowards(_forestProgress, _forestTarget, Time.deltaTime * 0.15f);
             _forestLight.color = Color.Lerp(_forestStartColor, new Color(1f, 0.94f, 0.77f), _forestProgress);
-            _forestLight.intensity = Mathf.Lerp(_forestStartIntensity, 0.70f, _forestProgress);
+            _forestLight.intensity = Mathf.Lerp(_forestStartIntensity, 0.83f, _forestProgress);
         }
         float t = Time.time;
         for (int i = 0; i < _leaves.Count; i++)

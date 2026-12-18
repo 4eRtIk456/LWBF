@@ -119,6 +119,8 @@ public class Zone31VNController : MonoBehaviour
 
     private bool _isPlaying;
     private bool _skipMemory;
+    public bool IsPlayingMemory => _isPlaying;
+    private Button _replaySkip;
     private bool _isTyping;
     private bool _skipTyping;
     private bool _advancePressed;
@@ -172,7 +174,7 @@ public class Zone31VNController : MonoBehaviour
 
     public void SkipMemory()
     {
-        if (!_isPlaying || _memory5FinaleLocked)
+        if (!_isPlaying || _memory5FinaleLocked || _currentMemoryIndex == 4 || CheckpointSaveManager.Instance == null || !CheckpointSaveManager.Instance.HasSeenMemory(_currentMemoryIndex))
             return;
 
         _skipMemory = true;
@@ -214,6 +216,19 @@ public IEnumerator PlayMemory(int index)
         _isPlaying = true;
         _skipMemory = false;
         _currentMemoryIndex = index;
+        if (_rootGroup != null && index < 4 && CheckpointSaveManager.Instance != null && CheckpointSaveManager.Instance.HasSeenMemory(index))
+        {
+            if (_replaySkip == null)
+            {
+                _replaySkip=LWBFUI.Button(_rootGroup.transform,Vector2.zero,new Vector2(230,55),"Skip  [K]",SkipMemory);
+                RectTransform rect=(RectTransform)_replaySkip.transform;
+                rect.anchorMin=rect.anchorMax=new Vector2(1,1);
+                rect.anchoredPosition=new Vector2(-145,-48);
+            }
+            _replaySkip.gameObject.SetActive(true);
+            _replaySkip.transform.SetAsLastSibling();
+        }
+        else if(_replaySkip!=null) _replaySkip.gameObject.SetActive(false);
         _memory5Revealed = false;
         _memory5FinalePlayed = false;
         _memory5FinaleLocked = false;
@@ -381,6 +396,7 @@ public IEnumerator PlayMemory(int index)
         if (_skipMemory && _chibiDirector != null)
             _chibiDirector.ResetStage(index);
 
+        CheckpointSaveManager.Instance?.MarkMemorySeen(index);
         bool holdOnBlack = index == 4 &&
             _memory5FinalePlayed &&
             _holdBlackAfterMemory5 &&
@@ -399,6 +415,7 @@ public IEnumerator PlayMemory(int index)
             }
             else if (Application.CanStreamedLevelBeLoaded(_nextSceneName))
             {
+                yield return new WaitForSecondsRealtime(.45f);
                 SceneManager.LoadScene(_nextSceneName);
                 yield break;
             }
@@ -433,6 +450,7 @@ public IEnumerator PlayMemory(int index)
         if (_phoebeMovement != null && !holdOnBlack)
             _phoebeMovement.enabled = movementWasEnabled;
 
+        if(_replaySkip!=null)_replaySkip.gameObject.SetActive(false);
         _currentMemoryIndex = -1;
         _isPlaying = false;
         _memory5FinaleLocked = false;

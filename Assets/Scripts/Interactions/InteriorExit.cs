@@ -1,4 +1,5 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -93,9 +94,23 @@ public class InteriorExit : MonoBehaviour
             _interactionPrompt.SetActive(false);
     }
 
+    private bool _leaving;
     private void LeaveHouse()
     {
+        if (_leaving) return;
+        _leaving=true;
+        StartCoroutine(LeaveWithFade());
+    }
+
+    private IEnumerator LeaveWithFade()
+    {
         SfxManager.Instance?.PlayDoorExit();
+        PhoebeMovement movement=_playerInput!=null?_playerInput.GetComponent<PhoebeMovement>():FindFirstObjectByType<PhoebeMovement>();
+        if(movement!=null)movement.SetMovementLocked(true);
+        Canvas canvas=LWBFUI.Canvas("House exit fade",170);
+        UnityEngine.UI.Image fade=LWBFUI.Image("Fade",canvas.transform,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero,Color.clear);
+        LWBFUI.Stretch(fade.rectTransform);fade.raycastTarget=true;
+        yield return LWBFUI.Fade(fade,0,1,.65f);
         SceneManager.LoadScene(_destinationScene);
     }
 }

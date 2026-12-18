@@ -25,6 +25,47 @@ public static class GameState
     public static bool HasSecondIngredient { get; private set; }
     public static bool HasThirdIngredient { get; private set; }
 
+    [Serializable]
+    public class Progress
+    {
+        public bool morning, letter, book, lantern, first, second, third, zone2Intro, zone31Intro;
+        public int[] mushrooms;
+        public string[] shards;
+    }
+
+    public static bool Zone2IntroSeen { get; private set; }
+    public static bool Zone31IntroSeen { get; private set; }
+    private static readonly HashSet<string> _shards = new HashSet<string>();
+    public static int ShardCount => _shards.Count;
+    public static bool HasShard(string id) => _shards.Contains(id);
+    public static void CollectShard(string id) { _shards.Add(id); }
+    public static void MarkZone2Intro() { Zone2IntroSeen = true; }
+    public static void MarkZone31Intro() { Zone31IntroSeen = true; }
+
+    public static Progress CaptureProgress()
+    {
+        return new Progress {
+            morning = HasFinishedMorningIntro, letter = HasReadLetter, book = HasCheckedRecipeBook,
+            lantern = HasLantern, first = HasFirstIngredient, second = HasSecondIngredient,
+            third = HasThirdIngredient, zone2Intro = Zone2IntroSeen, zone31Intro = Zone31IntroSeen,
+            mushrooms = new List<int>(_collectedGhostMushrooms).ToArray(),
+            shards = new List<string>(_shards).ToArray()
+        };
+    }
+
+    public static void RestoreProgress(Progress p)
+    {
+        HasFinishedMorningIntro = p.morning; HasReadLetter = p.letter; HasCheckedRecipeBook = p.book;
+        HasLantern = p.lantern; HasFirstIngredient = p.first; HasSecondIngredient = p.second;
+        HasThirdIngredient = p.third; Zone2IntroSeen = p.zone2Intro; Zone31IntroSeen = p.zone31Intro;
+        _collectedGhostMushrooms.Clear(); _shards.Clear();
+        if (p.mushrooms != null) foreach (int id in p.mushrooms) _collectedGhostMushrooms.Add(id);
+        if (p.shards != null) foreach (string id in p.shards) _shards.Add(id);
+        UpdateQuest(false);
+    }
+
+    public static void StartNewGame() { RestoreProgress(new Progress()); }
+
     private static readonly HashSet<int> _collectedGhostMushrooms = new HashSet<int>();
 
     public static int GhostMushroomCount => _collectedGhostMushrooms.Count;
@@ -71,6 +112,8 @@ public static class GameState
         HasSecondIngredient = false;
         HasThirdIngredient = false;
         _collectedGhostMushrooms.Clear();
+        _shards.Clear();
+        Zone2IntroSeen = Zone31IntroSeen = false;
 
         CurrentQuest = QuestStage.Intro;
 
@@ -156,7 +199,7 @@ public static class GameState
         UpdateQuest();
     }
 
-    private static void UpdateQuest()
+    private static void UpdateQuest(bool notify = true)
     {
         if (!HasFinishedMorningIntro)
         {
@@ -187,7 +230,7 @@ public static class GameState
             CurrentQuest = QuestStage.BrewPotion;
         }
 
-        OnStateChanged?.Invoke();
+        if (notify) OnStateChanged?.Invoke();
     }
 
     public static string GetQuestDescription()

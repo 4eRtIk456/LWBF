@@ -1217,7 +1217,7 @@ MonoBehaviour:
   _fadeDuration: 1
   _blackScreenDuration: 0.8
   _destinationScene: Level1
-  _destinationSpawnPointName: ReturnLVL1
+  _destinationSpawnPointName: 
 --- !u!61 &345681050
 BoxCollider2D:
   m_ObjectHideFlags: 0

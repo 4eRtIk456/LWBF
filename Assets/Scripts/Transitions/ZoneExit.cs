@@ -42,6 +42,17 @@ public class ZoneExit : MonoBehaviour
             return;
         }
 
+        string current = SceneManager.GetActiveScene().name;
+        string required = current == "OutsideScene" && _destinationScene == "Level1" && !GameState.HasLantern
+            ? "I should get my lantern before entering the forest."
+            : current == "Level1" && _destinationScene == "Level2" && !GameState.HasFirstIngredient
+                ? "I still need to find the Lunar Leaf." : null;
+        if (required != null)
+        {
+            if (DialogueManager.Instance != null && !DialogueManager.Instance.IsOpen)
+                DialogueManager.Instance.ShowDialogue("Phoebe", required, PhoebeExpression.Serious);
+            return;
+        }
         StartCoroutine(Transition(player));
     }
 
@@ -106,6 +117,7 @@ public class ZoneExit : MonoBehaviour
 
         Vector3 targetPosition = spawnPoint.transform.position;
 
+        targetPosition.z = player.transform.position.z;
         player.transform.position = targetPosition;
 
         Rigidbody2D rb = player.GetComponent<Rigidbody2D>();

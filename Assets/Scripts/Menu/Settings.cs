@@ -58,6 +58,12 @@ public class Settings : MonoBehaviour
 #endif
     }
 
+    public void ApplySavedAudio()
+    {
+        ApplyVolume("MusicVolume", PlayerPrefs.GetFloat("MusicVolume", .8f));
+        ApplyVolume("SFXVolume", PlayerPrefs.GetFloat("SFXVolume", .7f));
+    }
+
     private void ApplyVolume(string parameter, float value)
     {
         if (_audioMixer == null)
@@ -72,12 +78,14 @@ public class Settings : MonoBehaviour
     {
         ApplyVolume("MusicVolume", value);
         PlayerPrefs.SetFloat("MusicVolume", value);
+        PlayerPrefs.Save();
     }
 
     public void SetSFXVolume(float value)
     {
         ApplyVolume("SFXVolume", value);
         PlayerPrefs.SetFloat("SFXVolume", value);
+        PlayerPrefs.Save();
     }
 
     private void SetupResolutions()
@@ -142,6 +150,7 @@ public class Settings : MonoBehaviour
         PlayerPrefs.SetInt("ResolutionHeight", selected.y);
 
         ApplyResolution();
+        PlayerPrefs.Save();
     }
 
     public void SetFullscreen(bool value)
@@ -151,6 +160,7 @@ public class Settings : MonoBehaviour
 
         UpdateFullscreenButtons();
         ApplyResolution();
+        PlayerPrefs.Save();
     }
 
     private void ApplyResolution()

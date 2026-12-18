@@ -86,7 +86,7 @@ public class BedWakeUp : MonoBehaviour
         SetPromptVisible(false);
 
         _returnedFromOutside =
-            SceneEntryState.ConsumeEnteringHouse();
+            SceneEntryState.ConsumeEnteringHouse() || (CheckpointSaveManager.Restoring && GameState.HasFinishedMorningIntro);
 
         if (_returnedFromOutside)
         {

@@ -143,6 +143,12 @@ public class PurificationUI : MonoBehaviour
         }
     }
 
+    public void FlashHit()
+    {
+        if (_hitRoutine != null) StopCoroutine(_hitRoutine);
+        _hitRoutine = StartCoroutine(HitRoutine());
+    }
+
     private IEnumerator FloatRoutine(TMP_Text text, Vector3 world, Camera camera)
     {
         float elapsed = 0f;

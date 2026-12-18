@@ -63,18 +63,19 @@ public class Zone32EndingController : MonoBehaviour
         _fade.raycastTarget = false;
     }
 
-    public IEnumerator Fade(float from, float to, float seconds)
+    public IEnumerator Fade(float from, float to, float seconds, bool white = false)
     {
+        float shade = white ? 1f : 0f;
         _fade.transform.SetAsLastSibling();
         _fade.gameObject.SetActive(true);
         float t = 0f;
         while (t < seconds)
         {
             t += Time.unscaledDeltaTime;
-            _fade.color = new Color(0f, 0f, 0f, Mathf.Lerp(from, to, Mathf.Clamp01(t / seconds)));
+            _fade.color = new Color(shade, shade, shade, Mathf.Lerp(from, to, Mathf.Clamp01(t / seconds)));
             yield return null;
         }
-        _fade.color = new Color(0f, 0f, 0f, to);
+        _fade.color = new Color(shade, shade, shade, to);
         _fade.gameObject.SetActive(to > 0f);
     }
 
@@ -255,7 +256,7 @@ public class Zone32EndingController : MonoBehaviour
             _purified.sprite = _hugSprite;
             HidePlayerForEmbrace();
         }
-        yield return new WaitForSeconds(0.15f);
+        yield return new WaitForSeconds(0.48f);
         yield return HugCutscene();
         yield return ReleaseEmbraceAndAscend(cameraStart, startSize);
         yield return Fade(0f, 1f, 1.2f);
@@ -265,8 +266,8 @@ public class Zone32EndingController : MonoBehaviour
 
     private IEnumerator HugCutscene()
     {
-        yield return Fade(0f, 1f, 0.55f);
-        Transform panel = MakePanel(Color.black);
+        yield return Fade(0f, 1f, 0.55f, true);
+        Transform panel = MakePanel(new Color(1f, 0.985f, 0.93f));
         panel.gameObject.name = "Farewell embrace cutscene";
         if (_hugCutsceneArt != null)
         {
@@ -275,18 +276,6 @@ public class Zone32EndingController : MonoBehaviour
             art.preserveAspect = true;
         }
 
-        Image shade = PurificationUI.MakeImage("Farewell dialogue background", panel, new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(1920f, 280f), null, new Color(0.025f, 0.025f, 0.035f, 0.86f));
-        shade.rectTransform.anchorMin = new Vector2(0f, 0f);
-        shade.rectTransform.anchorMax = new Vector2(1f, 0f);
-        shade.rectTransform.sizeDelta = new Vector2(0f, 280f);
-        TMP_Text speaker = Text(panel, "", new Vector2(0f, 230f), new Vector2(1500f, 52f), 34f);
-        TMP_Text message = Text(panel, "", new Vector2(0f, 155f), new Vector2(1500f, 100f), 40f);
-        speaker.color = new Color(0.96f, 0.81f, 0.57f);
-        speaker.alignment = TextAlignmentOptions.Left;
-        message.alignment = TextAlignmentOptions.Left;
-        bool next = false;
-        MakeButton(panel, "Continue", new Vector2(0f, 48f), () => next = true);
-
         string[] speakers = { "Ivy", "Phoebe", "Ivy", "Phoebe" };
         string[] lines = {
             "Then remember me as I was. Not as the shadow you fought. Let that be enough.",
@@ -294,23 +283,49 @@ public class Zone32EndingController : MonoBehaviour
             "Thank you, Phoebe. It's time for me to go.",
             "Goodbye, Ivy."
         };
-        speaker.text = speakers[0];
-        message.text = lines[0];
-        yield return Fade(1f, 0f, 0.65f);
-        for (int i = 0; i < lines.Length; i++)
+
+        yield return Fade(1f, 0f, 0.65f, true);
+        yield return new WaitForSecondsRealtime(0.85f);
+
+        DialogueManager dialogue = DialogueManager.Instance;
+        Canvas dialogueCanvas = dialogue != null ? dialogue.GetComponentInParent<Canvas>() : null;
+        if (dialogue != null && dialogueCanvas != null)
         {
-            next = false;
-            speaker.text = speakers[i];
-            message.text = lines[i];
-            yield return null;
-            while (!next && (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame))
-                yield return null;
+            int originalOrder = dialogueCanvas.sortingOrder;
+            bool originalOverride = dialogueCanvas.overrideSorting;
+            dialogueCanvas.overrideSorting = true;
+            dialogueCanvas.sortingOrder = Mathf.Max(originalOrder, _canvas.sortingOrder + 1);
+            dialogue.BeginTextOnlyCutscene();
+            try
+            {
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (dialogue == null) break;
+                    dialogue.ShowDialogue(speakers[i], lines[i]);
+                    yield return new WaitUntil(() => dialogue == null || dialogue.CutsceneLineAcknowledged || !dialogue.IsOpen);
+                }
+            }
+            finally
+            {
+                if (dialogue != null)
+                    dialogue.CloseDialogue();
+                if (dialogueCanvas != null)
+                {
+                    dialogueCanvas.sortingOrder = originalOrder;
+                    dialogueCanvas.overrideSorting = originalOverride;
+                }
+            }
+        }
+        else
+        {
+            Debug.LogError("Zone32: DialogueCanvas is missing for the hug cutscene.");
+            yield return new WaitForSecondsRealtime(2f);
         }
 
-        yield return Fade(0f, 1f, 0.45f);
+        yield return Fade(0f, 1f, 0.45f, true);
         panel.gameObject.SetActive(false);
         Destroy(panel.gameObject);
-        yield return Fade(1f, 0f, 0.55f);
+        yield return Fade(1f, 0f, 0.55f, true);
     }
 
     private IEnumerator AnimateEmbrace()
@@ -328,6 +343,10 @@ public class Zone32EndingController : MonoBehaviour
         visual.sortingLayerID = layer;
         visual.sortingOrder = order;
         SetEmbraceSprite(visual, _hugFrames[0]);
+        float ivyHeight = Mathf.Max(.1f, _purified.bounds.size.y);
+        float hugHeight = Mathf.Max(.1f, visual.bounds.size.y);
+        hug.transform.localScale *= (ivyHeight / hugHeight) * 1.03f;
+        hug.transform.position = new Vector3(center.x, _purified.bounds.min.y + visual.bounds.extents.y, center.z);
         visual.color = new Color(0.91f, 0.88f, 0.86f, 1f);
         _purified.gameObject.SetActive(false);
         HidePlayerForEmbrace();
@@ -337,7 +356,7 @@ public class Zone32EndingController : MonoBehaviour
                 SetEmbraceSprite(visual, _hugFrames[i]);
             yield return new WaitForSeconds(i == 0 ? 0.28f : 0.18f);
         }
-        if (_hugFrames.Length >= 4 && _hugFrames[2] != null && _hugFrames[3] != null)
+        if (_hugFrames.Length >= 3 && _hugFrames[_hugFrames.Length - 1] != null)
             _embraceBreathing = StartCoroutine(EmbraceBreathing(visual));
     }
 
@@ -354,11 +373,12 @@ public class Zone32EndingController : MonoBehaviour
     {
         while (visual != null && visual.gameObject.activeInHierarchy)
         {
-            SetEmbraceSprite(visual, _hugFrames[2]);
+            SetEmbraceSprite(visual, _hugFrames[_hugFrames.Length - 1]);
+            visual.transform.localScale *= 1.012f;
             yield return new WaitForSeconds(0.72f);
             if (visual == null)
                 yield break;
-            SetEmbraceSprite(visual, _hugFrames[3]);
+            visual.transform.localScale /= 1.012f;
             yield return new WaitForSeconds(0.72f);
         }
     }
@@ -403,7 +423,7 @@ public class Zone32EndingController : MonoBehaviour
         Vector3 origin = _purified.transform.position;
         Vector2 playerFrom = _player.Player.transform.position;
         Vector2 playerTo = (Vector2)origin + Vector2.down * 1.38f;
-        _player.WalkUpForCutscene();
+        _player.FaceUp(false);
         float back = 0f;
         while (back < 0.5f)
         {
@@ -424,7 +444,7 @@ public class Zone32EndingController : MonoBehaviour
         Vector3 lightFrom = _ivyLight != null ? _ivyLight.transform.position : origin;
         Color outline = _purifiedOutline != null ? _purifiedOutline.color : Color.white;
         float elapsed = 0f;
-        const float duration = 3.15f;
+        const float duration = 4.1f;
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
@@ -652,8 +672,14 @@ public class Zone32EndingController : MonoBehaviour
             Stretch(art.rectTransform);
             art.preserveAspect = true;
         }
-        ShowTitle(panel, "A LIGHT IN THE DARKNESS", "GOOD ENDING", "Ivy found peace, and the forest found its dawn.");
-        MakeButton(panel, "Main Menu", new Vector2(0f, 95f), MainMenu);
+        Image footer = PurificationUI.MakeImage("Good ending footer", panel, new Vector2(.5f,0),new Vector2(0,155),new Vector2(1920,310),null,new Color(.08f,.055f,.08f,.86f));
+        footer.rectTransform.anchorMin=new Vector2(0,0);footer.rectTransform.anchorMax=new Vector2(1,0);footer.rectTransform.sizeDelta=new Vector2(0,310);
+        Image rule = PurificationUI.MakeImage("Gold divider",panel,new Vector2(.5f,0),new Vector2(0,308),new Vector2(850,2),null,new Color(.92f,.75f,.46f,.85f));
+        TMP_Text heading=Text(panel,"A LIGHT IN THE DARKNESS",new Vector2(0,263),new Vector2(1600,65),48);
+        heading.color=new Color(1f,.89f,.64f);
+        Text(panel,"GOOD ENDING",new Vector2(0,207),new Vector2(1000,45),31);
+        Text(panel,"Ivy found peace, and the forest found its dawn.",new Vector2(0,155),new Vector2(1500,60),28);
+        MakeButton(panel, "Main Menu", new Vector2(0f, 82f), MainMenu);
     }
 
     private void BeginDialogue(Sprite ivy)
@@ -737,7 +763,8 @@ public class Zone32EndingController : MonoBehaviour
     private void Retry()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        if (CheckpointSaveManager.Instance != null && CheckpointSaveManager.Instance.HasSave) CheckpointSaveManager.Instance.LoadSavedScene();
+        else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     private void MainMenu()

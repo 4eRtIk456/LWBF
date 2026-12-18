@@ -16,6 +16,16 @@ public class Zone1EveningTrigger : MonoBehaviour
 
     private bool _hasTriggered;
 
+    private void Start()
+    {
+        if (GameState.HasFirstIngredient && CheckpointSaveManager.Restoring && _globalLight != null)
+        {
+            _hasTriggered=true;
+            _globalLight.intensity=_eveningIntensity;
+            _globalLight.color=_eveningColor;
+        }
+    }
+
     private void OnTriggerEnter2D(Collider2D other)
     {
         TryStartEvening(other);
@@ -57,7 +67,7 @@ public class Zone1EveningTrigger : MonoBehaviour
     {
         float startIntensity = _globalLight.intensity;
         Color startColor = _globalLight.color;
-        float duration = Mathf.Max(0.01f, _fadeDuration);
+        float duration = Mathf.Max(4.5f, _fadeDuration);
         float elapsed = 0f;
 
         while (elapsed < duration)

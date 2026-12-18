@@ -37,7 +37,7 @@ public class Zone31Cutscene : MonoBehaviour
         if (_audioDirector != null)
             _audioDirector.PlayGlassShard();
 
-        yield return new WaitForSecondsRealtime(Mathf.Max(0f, _pickupPause));
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.75f, _pickupPause));
 
         if (_audioDirector != null)
             _audioDirector.PlayFlashbackTransition();
@@ -96,6 +96,14 @@ public class Zone31Cutscene : MonoBehaviour
 
         if (index < 4)
         {
+            if(_phoebeMovement!=null)_phoebeMovement.enabled=false;
+            if (_blackFadeGroup != null)
+            {
+                float reveal=0f;
+                _blackFadeGroup.alpha=1f;
+                while(reveal<.55f){reveal+=Time.unscaledDeltaTime;_blackFadeGroup.alpha=1f-Mathf.SmoothStep(0,1,Mathf.Clamp01(reveal/.55f));yield return null;}
+                _blackFadeGroup.alpha=0f;
+            }
             if (_phoebeMovement != null)
                 _phoebeMovement.enabled = movementWasEnabled;
 

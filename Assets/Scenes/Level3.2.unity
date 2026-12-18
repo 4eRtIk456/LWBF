@@ -6451,11 +6451,10 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ff4076740c165396a90f0a1f1a830a79, type: 3}
   - {fileID: 21300000, guid: 3563ce074b8953819396f489929b9276, type: 3}
   - {fileID: 21300000, guid: 6c7dcccff58956c281393a88170ed78c, type: 3}
-  _hugCutsceneArt: {fileID: -3072004277280023813, guid: 0200a942974d74720abf252381ea73ae, type: 3}
+  _hugCutsceneArt: {fileID: 21300000, guid: a758f4abffa742db87aa05b98a7be2df, type: 3}
   _goodEndingArt: {fileID: 21300000, guid: 8fdce83ddf70543e90e095dd79eafd82, type: 3}
   _hugSprite: {fileID: 0}
   _hugFrames:
-  - {fileID: 21300000, guid: 17975c06e0a75f958e2c1cb770931b84, type: 3}
   - {fileID: 21300000, guid: 9d4133b95d8359049b8482a725ccff3a, type: 3}
   - {fileID: 21300000, guid: 48cc7332218b51feb598e091f5fae582, type: 3}
   - {fileID: 21300000, guid: 39daca77ad1e5dbf803f51780ece7690, type: 3}
@@ -11729,7 +11728,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2108957086393642895, guid: 288f85bf30dc0274581993fc59adb09d, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3483887055702645979, guid: 288f85bf30dc0274581993fc59adb09d, type: 3}
       propertyPath: m_Pivot.x

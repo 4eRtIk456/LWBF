@@ -60,6 +60,11 @@ public class Zone31Opening : MonoBehaviour
             _fadeGroup.alpha = 0f;
         }
 
+        if (GameState.Zone31IntroSeen)
+        {
+            if (_phoebeMovement != null) _phoebeMovement.enabled = movementWasEnabled;
+            yield break;
+        }
         DialogueManager dialogue = DialogueManager.Instance;
 
         if (dialogue == null)
@@ -101,5 +106,7 @@ public class Zone31Opening : MonoBehaviour
 
         if (_phoebeMovement != null)
             _phoebeMovement.enabled = movementWasEnabled;
+        GameState.MarkZone31Intro();
+        CheckpointSaveManager.Instance?.RequestAutosave();
     }
 }

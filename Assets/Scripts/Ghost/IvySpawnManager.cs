@@ -146,6 +146,14 @@ public class IvySpawnManager : MonoBehaviour
         return true;
     }
 
+    public IvyForestEnemy CreateDefeatIvy(Vector3 position)
+    {
+        if(_ivyPrefab==null)return null;
+        IvyForestEnemy ivy=Instantiate(_ivyPrefab,position,Quaternion.identity);
+        ivy.enabled=false;
+        return ivy;
+    }
+
     private void PlaySpawnSound()
     {
         if (_spawnSound != null && _audioSource != null)

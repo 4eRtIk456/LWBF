@@ -26,6 +26,7 @@ public class LanternEnergy : MonoBehaviour
     private float _lastDrainTime;
 
     public event Action<float, float> OnEnergyChanged;
+    public event Action<float> OnDiscreteEnergyChanged;
 
     public float CurrentEnergy => _currentEnergy;
     public float MaximumEnergy => _maximumEnergy;
@@ -113,7 +114,9 @@ public class LanternEnergy : MonoBehaviour
         }
 
         _lastDrainTime = Time.time;
+        float before = _currentEnergy;
         SetEnergy(_currentEnergy - amount);
+        if (before > _currentEnergy) OnDiscreteEnergyChanged?.Invoke(_currentEnergy - before);
     }
 
     public void Recharge(float amount)
@@ -123,7 +126,9 @@ public class LanternEnergy : MonoBehaviour
             return;
         }
 
+        float before = _currentEnergy;
         SetEnergy(_currentEnergy + amount);
+        if (_currentEnergy > before) OnDiscreteEnergyChanged?.Invoke(_currentEnergy - before);
     }
 
     public void ApplySavedEnergy(float value)

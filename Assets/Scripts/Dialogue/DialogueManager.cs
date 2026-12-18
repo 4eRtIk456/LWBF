@@ -53,6 +53,7 @@ public class DialogueManager : MonoBehaviour
     private bool _wasMovementEnabled;
     private bool _isTyping;
     private bool _cutscenePortraitsActive;
+    private bool _textOnlyCutsceneActive;
     private bool _cutsceneLineAcknowledged;
     private int _dialogueStartFrame;
     private int _lastContinueFrame = -1;
@@ -129,6 +130,7 @@ public class DialogueManager : MonoBehaviour
 
     public bool BeginCutscenePortraits()
     {
+        _textOnlyCutsceneActive = false;
         if (_cutscenePortraitsActive)
         {
             return true;
@@ -203,6 +205,20 @@ public class DialogueManager : MonoBehaviour
         {
             _cutscenePortraits.SetActive(false);
         }
+    }
+
+    public void BeginTextOnlyCutscene()
+    {
+        if (_cutscenePortraitsActive)
+            EndCutscenePortraits();
+
+        _textOnlyCutsceneActive = true;
+        _cutsceneLineAcknowledged = false;
+
+        if (_phoebePortrait != null)
+            _phoebePortrait.SetActive(false);
+        if (_cutscenePortraits != null)
+            _cutscenePortraits.SetActive(false);
     }
 
     public void ShowDialogue(string speaker, string message)
@@ -330,7 +346,7 @@ public class DialogueManager : MonoBehaviour
             return;
         }
 
-        if (_cutscenePortraitsActive)
+        if (_cutscenePortraitsActive || _textOnlyCutsceneActive)
         {
             _cutsceneLineAcknowledged = true;
             return;
@@ -360,6 +376,15 @@ public class DialogueManager : MonoBehaviour
         string speaker,
         PhoebeExpression expression)
     {
+        if (_textOnlyCutsceneActive)
+        {
+            if (_phoebePortrait != null)
+                _phoebePortrait.SetActive(false);
+            if (_cutscenePortraits != null)
+                _cutscenePortraits.SetActive(false);
+            return;
+        }
+
         bool phoebeSpeaking = speaker == "Phoebe";
 
         if (_cutscenePortraitsActive)
@@ -491,6 +516,7 @@ public class DialogueManager : MonoBehaviour
         StopTyping();
 
         IsOpen = false;
+        _textOnlyCutsceneActive = false;
         _dialoguePanel.SetActive(false);
 
         if (_cutscenePortraitsActive)

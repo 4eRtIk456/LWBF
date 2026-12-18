@@ -101,6 +101,8 @@ public class HouseDoor : MonoBehaviour
     private IEnumerator OpenDoorAndEnter()
     {
         isAnimating = true;
+        PhoebeMovement movement=nearbyPlayer!=null?nearbyPlayer.GetComponent<PhoebeMovement>():FindFirstObjectByType<PhoebeMovement>();
+        if(movement!=null)movement.SetMovementLocked(true);
         SfxManager.Instance?.PlayDoorEnter();
 
         if (interactionPrompt != null)
@@ -121,7 +123,10 @@ public class HouseDoor : MonoBehaviour
         }
 
         SceneEntryState.SetEnteringHouse();
-
+        Canvas canvas=LWBFUI.Canvas("House entrance fade",170);
+        UnityEngine.UI.Image fade=LWBFUI.Image("Fade",canvas.transform,new Vector2(.5f,.5f),Vector2.zero,Vector2.zero,Color.clear);
+        LWBFUI.Stretch(fade.rectTransform);fade.raycastTarget=true;
+        yield return LWBFUI.Fade(fade,0,1,.65f);
         SceneManager.LoadScene(_destinationScene);
     }
 

@@ -30,6 +30,12 @@ public class Zone2OpeningDialogue : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (GameState.Zone2IntroSeen)
+        {
+            if (_tutorialPanel != null) _tutorialPanel.SetActive(false);
+            RestoreIvySpawner();
+            yield break;
+        }
         while (_tutorialPanel != null && _tutorialPanel.activeInHierarchy)
         {
             yield return null;
@@ -96,6 +102,8 @@ public class Zone2OpeningDialogue : MonoBehaviour
 
         RestoreIvySpawner();
 
+        GameState.MarkZone2Intro();
+        CheckpointSaveManager.Instance?.RequestAutosave();
         Debug.Log("Zone2OpeningDialogue: Intro completed. Ivy spawning resumed.");
     }
 

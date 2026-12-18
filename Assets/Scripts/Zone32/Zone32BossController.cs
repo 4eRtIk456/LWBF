@@ -60,10 +60,11 @@ public class Zone32BossController : MonoBehaviour
         _waves.SetPhase(0);
         _ui.SetPhase("Face Ivy");
         _audio.PlayBoss();
-        if (!_skipIntro)
+        if (!_skipIntro && !CheckpointSaveManager.BossRetry)
             yield return _endings.Intro();
         else
             yield return _endings.Fade(1f, 0f, 0.4f);
+        CheckpointSaveManager.Instance?.SaveBossStart();
         _playerSetup.SetCombat(true);
         _battle = StartCoroutine(Battle());
     }
@@ -168,7 +169,7 @@ public class Zone32BossController : MonoBehaviour
         if (!IsCombatActive || Time.time < _nextHit)
             return;
         _nextHit = Time.time + _invulnerabilitySeconds;
-        _ui.Feedback(PlayerPosition, -amount, _camera);
+        _ui.FlashHit();
         _audio.PlayHit();
         _playerSetup.FlashDamage();
         _playerSetup.Energy.ApplyDamage(amount);
@@ -192,7 +193,7 @@ public class Zone32BossController : MonoBehaviour
     {
         if (!IsCombatActive || !_ghosts.Remove(ghost) || _purification >= 100f)
             return;
-        _ui.Feedback(PlayerPosition, -amount, _camera);
+        _ui.FlashHit();
         _audio.PlayHit();
         _playerSetup.FlashDamage();
         _playerSetup.Energy.ApplyDamage(amount);
@@ -202,11 +203,7 @@ public class Zone32BossController : MonoBehaviour
     {
         if (!IsCombatActive || !_fragments.Remove(fragment))
             return;
-        float before = _playerSetup.Energy.CurrentEnergy;
         _playerSetup.Energy.Recharge(amount);
-        float gain = _playerSetup.Energy.CurrentEnergy - before;
-        if (gain > 0f)
-            _ui.Feedback(PlayerPosition, gain, _camera);
         _audio.PlayCollect();
         if (_effects != null)
             _effects.CollectLight(fragment.transform.position, _playerSetup.Aim.CurrentOrigin != null ? _playerSetup.Aim.CurrentOrigin : _playerSetup.Player.transform);
