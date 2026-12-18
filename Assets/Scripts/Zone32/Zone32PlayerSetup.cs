@@ -63,6 +63,14 @@ public class Zone32PlayerSetup : MonoBehaviour
             _animator.Play(lantern ? "Lantern_Idle_Up" : "Idle_Up", 0, 0f);
     }
 
+    public void WalkUpForCutscene()
+    {
+        SetPrivateField("_facingDirection", "Up");
+        SetPrivateField("_currentAnimation", "");
+        if (_animator != null)
+            _animator.Play("Walk_Up", 0, 0f);
+    }
+
     public void SetPosition(Vector2 position)
     {
         if (_body != null)

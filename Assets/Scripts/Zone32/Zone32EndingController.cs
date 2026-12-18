@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 
 public class Zone32EndingController : MonoBehaviour
@@ -27,6 +28,7 @@ public class Zone32EndingController : MonoBehaviour
     [SerializeField] private Sprite _badVignette;
     [SerializeField] private Sprite _badIvySilhouette;
     [SerializeField] private Sprite[] _badCorruptionFrames;
+    [SerializeField] private Sprite _hugCutsceneArt;
     [SerializeField] private Sprite _goodEndingArt;
     [SerializeField] private Sprite _hugSprite;
     [SerializeField] private Sprite[] _hugFrames;
@@ -197,21 +199,53 @@ public class Zone32EndingController : MonoBehaviour
         yield return new WaitForSeconds(0.9f);
         _player.FaceUp(false);
         Vector2 from = _player.Player.transform.position;
-        Vector2 to = (Vector2)IvyPosition + Vector2.down * 0.62f;
+        Vector2 to = (Vector2)IvyPosition + Vector2.down * 1.38f;
         float startSize = _camera.orthographicSize;
         Vector3 cameraStart = _camera.transform.position;
-        Vector3 cameraEnd = new Vector3(IvyPosition.x, IvyPosition.y - 0.4f, cameraStart.z);
+        Vector3 cameraEnd = new Vector3(IvyPosition.x, IvyPosition.y - 0.7f, cameraStart.z);
         float elapsed = 0f;
-        while (elapsed < 1.25f)
+        if (Vector2.Distance(from, to) > 0.12f)
+            _player.WalkUpForCutscene();
+        while (elapsed < 1.1f)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 1.25f));
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 1.1f));
             _player.SetPosition(Vector2.Lerp(from, to, t));
             _camera.orthographicSize = Mathf.Lerp(startSize, 2.95f, t);
             _camera.transform.position = Vector3.Lerp(cameraStart, cameraEnd, t);
             yield return null;
         }
+        _player.SetPosition(to);
+        _player.FaceUp(false);
         _normalIvySprite = _purified.sprite;
+
+        yield return new WaitForSeconds(0.45f);
+        BeginDialogue(_normalPortrait);
+        yield return Line("Phoebe", "Ivy...? I finally found you.", PhoebeExpression.Worried);
+        yield return Line("Ivy", "Phoebe... You came back for me, even after everything I did.");
+        yield return Line("Phoebe", "I thought I could bring you home. Can you stay with me now?", PhoebeExpression.Worried);
+        yield return Line("Ivy", "I was already gone, Phoebe. Only my soul remained, trapped in the forest.");
+        yield return Line("Ivy", "Your light has freed us both. I can finally rest.");
+        yield return Line("Phoebe", "But I don't know how to say goodbye.", PhoebeExpression.Worried);
+        EndDialogue();
+        _player.Lock();
+
+        yield return new WaitForSeconds(0.25f);
+        Vector2 hugStart = _player.Player.transform.position;
+        Vector2 hugTarget = (Vector2)IvyPosition + Vector2.down * 0.38f;
+        _player.WalkUpForCutscene();
+        elapsed = 0f;
+        const float runTime = 0.26f;
+        while (elapsed < runTime)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / runTime);
+            _player.SetPosition(Vector2.Lerp(hugStart, hugTarget, Mathf.SmoothStep(0f, 1f, t)));
+            yield return null;
+        }
+        _player.SetPosition(hugTarget);
+        _player.FaceUp(false);
+
         if (_hugFrames != null && _hugFrames.Length > 0 && _hugFrames[0] != null)
             yield return AnimateEmbrace();
         else if (_hugSprite != null)
@@ -221,23 +255,62 @@ public class Zone32EndingController : MonoBehaviour
             _purified.sprite = _hugSprite;
             HidePlayerForEmbrace();
         }
-        yield return new WaitForSeconds(0.65f);
-        BeginDialogue(_normalPortrait);
-        yield return Line("Phoebe", "Ivy...? I finally found you.", PhoebeExpression.Worried);
-        yield return Line("Ivy", "Phoebe... You came back for me, even after everything I did.");
-        yield return Line("Phoebe", "I thought I could bring you home. Can you stay with me now?", PhoebeExpression.Worried);
-        yield return Line("Ivy", "I was already gone, Phoebe. Only my soul remained, trapped in the forest.");
-        yield return Line("Ivy", "Your light has freed us both. I can finally rest.");
-        yield return Line("Phoebe", "But I don't know how to say goodbye.", PhoebeExpression.Worried);
-        yield return Line("Ivy", "Then remember me as I was. Not as the shadow you fought. Let that be enough.");
-        yield return Line("Phoebe", "I'll carry you with me. Always.", PhoebeExpression.Neutral);
-        yield return Line("Ivy", "Thank you, Phoebe. It's time for me to go.");
-        yield return Line("Phoebe", "Goodbye, Ivy.", PhoebeExpression.Worried);
-        EndDialogue();
+        yield return new WaitForSeconds(0.15f);
+        yield return HugCutscene();
         yield return ReleaseEmbraceAndAscend(cameraStart, startSize);
         yield return Fade(0f, 1f, 1.2f);
         ShowGoodPanel();
         yield return Fade(1f, 0f, 1.45f);
+    }
+
+    private IEnumerator HugCutscene()
+    {
+        yield return Fade(0f, 1f, 0.55f);
+        Transform panel = MakePanel(Color.black);
+        panel.gameObject.name = "Farewell embrace cutscene";
+        if (_hugCutsceneArt != null)
+        {
+            Image art = PurificationUI.MakeImage("Embrace illustration", panel, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, _hugCutsceneArt, Color.white);
+            Stretch(art.rectTransform);
+            art.preserveAspect = true;
+        }
+
+        Image shade = PurificationUI.MakeImage("Farewell dialogue background", panel, new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(1920f, 280f), null, new Color(0.025f, 0.025f, 0.035f, 0.86f));
+        shade.rectTransform.anchorMin = new Vector2(0f, 0f);
+        shade.rectTransform.anchorMax = new Vector2(1f, 0f);
+        shade.rectTransform.sizeDelta = new Vector2(0f, 280f);
+        TMP_Text speaker = Text(panel, "", new Vector2(0f, 230f), new Vector2(1500f, 52f), 34f);
+        TMP_Text message = Text(panel, "", new Vector2(0f, 155f), new Vector2(1500f, 100f), 40f);
+        speaker.color = new Color(0.96f, 0.81f, 0.57f);
+        speaker.alignment = TextAlignmentOptions.Left;
+        message.alignment = TextAlignmentOptions.Left;
+        bool next = false;
+        MakeButton(panel, "Continue", new Vector2(0f, 48f), () => next = true);
+
+        string[] speakers = { "Ivy", "Phoebe", "Ivy", "Phoebe" };
+        string[] lines = {
+            "Then remember me as I was. Not as the shadow you fought. Let that be enough.",
+            "I'll carry you with me. Always.",
+            "Thank you, Phoebe. It's time for me to go.",
+            "Goodbye, Ivy."
+        };
+        speaker.text = speakers[0];
+        message.text = lines[0];
+        yield return Fade(1f, 0f, 0.65f);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            next = false;
+            speaker.text = speakers[i];
+            message.text = lines[i];
+            yield return null;
+            while (!next && (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame))
+                yield return null;
+        }
+
+        yield return Fade(0f, 1f, 0.45f);
+        panel.gameObject.SetActive(false);
+        Destroy(panel.gameObject);
+        yield return Fade(1f, 0f, 0.55f);
     }
 
     private IEnumerator AnimateEmbrace()
@@ -329,7 +402,8 @@ public class Zone32EndingController : MonoBehaviour
 
         Vector3 origin = _purified.transform.position;
         Vector2 playerFrom = _player.Player.transform.position;
-        Vector2 playerTo = (Vector2)origin + Vector2.down * 1.05f;
+        Vector2 playerTo = (Vector2)origin + Vector2.down * 1.38f;
+        _player.WalkUpForCutscene();
         float back = 0f;
         while (back < 0.5f)
         {
@@ -338,6 +412,7 @@ public class Zone32EndingController : MonoBehaviour
             yield return null;
         }
         _player.SetPosition(playerTo);
+        _player.FaceUp(false);
         yield return new WaitForSeconds(0.35f);
         Zone32VisualEffects effects = GetComponent<Zone32VisualEffects>();
         if (effects != null)
@@ -570,17 +645,12 @@ public class Zone32EndingController : MonoBehaviour
 
     private void ShowGoodPanel()
     {
-        Transform panel = MakePanel(new Color(0.07f, 0.13f, 0.12f));
+        Transform panel = MakePanel(Color.black);
         if (_goodEndingArt != null)
         {
             Image art = PurificationUI.MakeImage("Good ending illustration", panel, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, _goodEndingArt, Color.white);
             Stretch(art.rectTransform);
             art.preserveAspect = true;
-        }
-        else
-        {
-            Image phoebe = PurificationUI.MakeImage("Phoebe", panel, new Vector2(0.5f, 0.5f), new Vector2(0f, 55f), new Vector2(670f, 760f), _phoebeWorried, Color.white);
-            phoebe.preserveAspect = true;
         }
         ShowTitle(panel, "A LIGHT IN THE DARKNESS", "GOOD ENDING", "Ivy found peace, and the forest found its dawn.");
         MakeButton(panel, "Main Menu", new Vector2(0f, 95f), MainMenu);
