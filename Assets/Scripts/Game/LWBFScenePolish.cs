@@ -46,6 +46,7 @@ public class LWBFScenePolish : MonoBehaviour
     {
         if (scene.name!="Menu" && scene.name!="PhoebeHouseInterior" && scene.name!="OutsideScene" &&
             scene.name!="Level1" && scene.name!="Level2" && scene.name!="Level3.1" && scene.name!="Level3.2") return;
+        if (scene.name == "PhoebeHouseInterior" && LWBFGoodEnding.IsActive) return;
         GameObject go=new GameObject("LWBF Scene Polish");
         LWBFScenePolish polish=go.AddComponent<LWBFScenePolish>();
         polish._scene=scene.name;
@@ -136,26 +137,15 @@ public class LWBFScenePolish : MonoBehaviour
 
     private IEnumerator Saving()
     {
-        _saving.color=new Color(1f,1f,1f,1f);
-        _saving.rectTransform.localScale=Vector3.one;
+        _saving.color = Color.clear;
         _saving.gameObject.SetActive(true);
-        const float blinkDuration=1.2f;
-        float elapsed=0f;
-        while(elapsed<blinkDuration)
+        const float blinkDuration = 3.6f;
+        float elapsed = 0f;
+        while (elapsed < blinkDuration)
         {
-            elapsed+=Time.unscaledDeltaTime;
-            float wave=.5f+.5f*Mathf.Cos(Mathf.PI*6f*Mathf.Clamp01(elapsed/blinkDuration));
-            _saving.color=new Color(1f,1f,1f,Mathf.Lerp(.25f,1f,wave));
-            _saving.rectTransform.localScale=Vector3.one*Mathf.Lerp(.94f,1.07f,wave);
-            yield return null;
-        }
-        elapsed=0f;
-        while(elapsed<.35f)
-        {
-            elapsed+=Time.unscaledDeltaTime;
-            float t=Mathf.Clamp01(elapsed/.35f);
-            _saving.color=new Color(1f,1f,1f,1f-t);
-            _saving.rectTransform.localScale=Vector3.one*Mathf.Lerp(1.07f,1f,t);
+            elapsed += Time.unscaledDeltaTime;
+            float wave = .5f - .5f * Mathf.Cos(6f * Mathf.PI * Mathf.Clamp01(elapsed / blinkDuration));
+            _saving.color = new Color(1f, 1f, 1f, wave);
             yield return null;
         }
         _saving.gameObject.SetActive(false);

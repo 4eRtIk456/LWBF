@@ -101,6 +101,7 @@ public class CheckpointSaveManager : MonoBehaviour
         if (_autosave != null) StopCoroutine(_autosave);
         _autosave = null;
         _pending = null;
+        _requestedPosition = null;
         _restoring = false;
         _bossReady = false;
         _seenMemories = 0;
@@ -115,7 +116,7 @@ public class CheckpointSaveManager : MonoBehaviour
 
     public void MarkMemorySeen(int index)
     {
-        if (index < 0 || index >= 5) return;
+        if (LWBFGoodEnding.IsActive || index < 0 || index >= 5) return;
         _seenMemories |= 1 << index;
         PlayerPrefs.SetInt(MemoriesKey, _seenMemories);
         PlayerPrefs.Save();
@@ -129,7 +130,7 @@ public class CheckpointSaveManager : MonoBehaviour
         _requestedPosition=null;
         GameState.OnStateChanged -= OnProgress;
         GameState.OnStateChanged += OnProgress;
-        if (scene.name == "Menu") return;
+        if (scene.name == "Menu" || LWBFGoodEnding.IsActive) return;
         if (_restoring && _pending != null && scene.name == _pending.scene)
         {
             StartCoroutine(RestoreAfterStart(_pending));
@@ -173,7 +174,7 @@ public class CheckpointSaveManager : MonoBehaviour
 
     private void OnProgress()
     {
-        if (_restoring) return;
+        if (_restoring || LWBFGoodEnding.IsActive) return;
         string scene = SceneManager.GetActiveScene().name;
         if (scene == "Level3.1" || scene == "Level3.2" || scene == "Menu") return;
         if (scene == "Level2" && GameState.GhostMushroomCount == 3) return;
@@ -194,7 +195,7 @@ public class CheckpointSaveManager : MonoBehaviour
 
     private void ScheduleAutosave()
     {
-        if (_restoring) return;
+        if (_restoring || LWBFGoodEnding.IsActive) return;
         if (_autosave != null) StopCoroutine(_autosave);
         _autosave = StartCoroutine(WaitForSafePoint());
     }
@@ -235,7 +236,7 @@ public class CheckpointSaveManager : MonoBehaviour
 
     public void SaveCheckpoint(Vector3 position)
     {
-        if (_restoring) return;
+        if (_restoring || LWBFGoodEnding.IsActive) return;
         string scene = SceneManager.GetActiveScene().name;
         if (scene == "Menu" || (scene == "Level3.2" && !_bossReady)) return;
         LanternEnergy energy = FindFirstObjectByType<LanternEnergy>();

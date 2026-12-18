@@ -23,6 +23,9 @@ public class Zone32VisualEffects : MonoBehaviour
     private readonly Zone32TextureBindings _textureBindings = new Zone32TextureBindings();
     private readonly List<SpriteRenderer> _leaves = new List<SpriteRenderer>();
     private readonly List<SpriteRenderer> _fireflies = new List<SpriteRenderer>();
+    private readonly List<SpriteRenderer> _revivedTrees = new List<SpriteRenderer>();
+    private readonly List<SpriteRenderer> _witheredTrees = new List<SpriteRenderer>();
+    private readonly List<Vector3> _revivedTreeScales = new List<Vector3>();
     private readonly System.Random _random = new System.Random(154);
     private GameObject _charge;
     private SpriteRenderer _chargeRing;
@@ -268,7 +271,46 @@ public class Zone32VisualEffects : MonoBehaviour
             return;
         _restorationStarted = true;
         _forestTarget = 1f;
+        PrepareRevivedTrees();
         StartCoroutine(ForestRestoration(center));
+    }
+
+
+    private void PrepareRevivedTrees()
+    {
+        if (_revivedTrees.Count > 0)
+            return;
+
+        Sprite roundTree = Resources.Load<Sprite>("LWBF/Trees/RoundTree");
+        Sprite paleTree = Resources.Load<Sprite>("LWBF/Trees/PaleTree");
+        if (roundTree == null && paleTree == null)
+            return;
+
+        List<SpriteRenderer> found = new List<SpriteRenderer>();
+        foreach (SpriteRenderer tree in FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (tree != null && tree.name.StartsWith("Zone3Tree"))
+                found.Add(tree);
+        }
+
+        found.Sort((a, b) => b.transform.position.y.CompareTo(a.transform.position.y));
+
+        for (int i = 0; i < found.Count; i++)
+        {
+            SpriteRenderer withered = found[i];
+            Sprite sprite = i % 3 == 1 ? paleTree != null ? paleTree : roundTree : roundTree != null ? roundTree : paleTree;
+            if (sprite == null)
+                continue;
+
+            SpriteRenderer revived = NewVisual("Revived " + withered.name, sprite, transform, _groundLayer, withered.sortingOrder + 1);
+            revived.transform.position = withered.transform.position + new Vector3(0f, 0.02f, 0f);
+            revived.transform.localScale = withered.transform.localScale * 0.84f;
+            revived.color = new Color(1f, 1f, 1f, 0f);
+            revived.flipX = withered.flipX;
+            _revivedTrees.Add(revived);
+            _witheredTrees.Add(withered);
+            _revivedTreeScales.Add(withered.transform.localScale * 0.98f);
+        }
     }
 
     private IEnumerator ForestRestoration(Vector2 center)
@@ -324,6 +366,23 @@ public class Zone32VisualEffects : MonoBehaviour
                 plants[i].transform.localScale = Vector3.one * size[i] * growth;
                 plants[i].color = new Color(0.87f, 0.92f, 0.81f, growth);
             }
+
+            for (int i = 0; i < _revivedTrees.Count; i++)
+            {
+                SpriteRenderer revived = _revivedTrees[i];
+                SpriteRenderer withered = i < _witheredTrees.Count ? _witheredTrees[i] : null;
+                if (revived == null)
+                    continue;
+                float growth = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((radius - Vector2.Distance(center, revived.transform.position)) / 2.85f));
+                revived.transform.localScale = Vector3.Lerp(_revivedTreeScales[i] * 0.84f, _revivedTreeScales[i], growth);
+                revived.color = new Color(1f, 1f, 1f, growth);
+                if (withered != null)
+                {
+                    Color dead = withered.color;
+                    dead.a = 1f - growth;
+                    withered.color = dead;
+                }
+            }
             yield return null;
         }
         if (wave != null)
@@ -334,6 +393,16 @@ public class Zone32VisualEffects : MonoBehaviour
                 continue;
             plants[i].transform.localScale = Vector3.one * size[i];
             plants[i].color = new Color(0.87f, 0.92f, 0.81f, 1f);
+        }
+        for (int i = 0; i < _revivedTrees.Count; i++)
+        {
+            if (_revivedTrees[i] != null)
+            {
+                _revivedTrees[i].transform.localScale = _revivedTreeScales[i];
+                _revivedTrees[i].color = Color.white;
+            }
+            if (i < _witheredTrees.Count && _witheredTrees[i] != null)
+                _witheredTrees[i].gameObject.SetActive(false);
         }
     }
 
@@ -380,7 +449,7 @@ public class Zone32VisualEffects : MonoBehaviour
         {
             _forestProgress = Mathf.MoveTowards(_forestProgress, _forestTarget, Time.deltaTime * 0.15f);
             _forestLight.color = Color.Lerp(_forestStartColor, new Color(1f, 0.94f, 0.77f), _forestProgress);
-            _forestLight.intensity = Mathf.Lerp(_forestStartIntensity, 0.83f, _forestProgress);
+            _forestLight.intensity = Mathf.Lerp(_forestStartIntensity, 0.70f, _forestProgress);
         }
         float t = Time.time;
         for (int i = 0; i < _leaves.Count; i++)

@@ -60,6 +60,7 @@ public class SaveIndicatorUI : MonoBehaviour
 
     private void ShowIndicator()
     {
+        if (FindFirstObjectByType<LWBFScenePolish>() != null || LWBFGoodEnding.IsActive) return;
         if (_showRoutine != null)
         {
             StopCoroutine(_showRoutine);
@@ -77,17 +78,17 @@ public class SaveIndicatorUI : MonoBehaviour
 
         _root.SetActive(true);
         _iconImage.enabled = true;
-
-        for (int i = 0; i < _blinkCount; i++)
+        float elapsed = 0f;
+        const float duration = 3.6f;
+        while (elapsed < duration)
         {
-            yield return new WaitForSecondsRealtime(_blinkInterval);
-            _iconImage.enabled = !_iconImage.enabled;
+            elapsed += Time.unscaledDeltaTime;
+            float wave = .5f - .5f * Mathf.Cos(6f * Mathf.PI * Mathf.Clamp01(elapsed / duration));
+            Color color = _iconImage.color;
+            color.a = wave;
+            _iconImage.color = color;
+            yield return null;
         }
-
-        _iconImage.enabled = true;
-
-        yield return new WaitForSecondsRealtime(_showDuration);
-
         _root.SetActive(false);
         _showRoutine = null;
     }

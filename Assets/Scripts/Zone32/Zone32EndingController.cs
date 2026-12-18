@@ -195,6 +195,8 @@ public class Zone32EndingController : MonoBehaviour
 
     public IEnumerator Good()
     {
+        foreach (PauseMenu pause in FindObjectsByType<PauseMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None)) pause.enabled = false;
+        foreach (QuestUI quest in FindObjectsByType<QuestUI>(FindObjectsInactive.Include, FindObjectsSortMode.None)) quest.gameObject.SetActive(false);
         _player.Lock();
         _player.Player.TryPutAwayLantern();
         yield return new WaitForSeconds(0.9f);
@@ -258,10 +260,157 @@ public class Zone32EndingController : MonoBehaviour
         }
         yield return new WaitForSeconds(0.48f);
         yield return HugCutscene();
+        Vector3 animaOrigin = IvyPosition;
         yield return ReleaseEmbraceAndAscend(cameraStart, startSize);
+        yield return ReceiveAnima(animaOrigin);
         yield return Fade(0f, 1f, 1.2f);
-        ShowGoodPanel();
-        yield return Fade(1f, 0f, 1.45f);
+        LWBFGoodEnding.Begin();
+    }
+
+    private IEnumerator ReceiveAnima(Vector3 origin)
+    {
+        Sprite sprite = Resources.Load<Sprite>("LWBF/Spirits/Anima");
+        Zone32VisualEffects effects = GetComponent<Zone32VisualEffects>();
+        SpriteRenderer anima = null;
+        if (sprite != null)
+        {
+            if (effects != null)
+                anima = effects.NewVisual("Anima - Ivy's final gift", sprite, transform, _purified.sortingLayerID, _purified.sortingOrder + 20);
+            else
+            {
+                anima = new GameObject("Anima - Ivy's final gift", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
+                anima.sprite = sprite;
+                anima.sortingLayerID = _purified.sortingLayerID;
+                anima.sortingOrder = _purified.sortingOrder + 20;
+            }
+        }
+        if (anima != null)
+        {
+            Vector3 start = origin + Vector3.up * 2.5f;
+            Vector3 hover = origin + Vector3.up * .25f;
+            float elapsed = 0f;
+            anima.transform.position = start;
+            anima.color = Color.clear;
+            while (elapsed < 1.6f)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / 1.6f);
+                anima.transform.position = Vector3.Lerp(start, hover, Mathf.SmoothStep(0f, 1f, t));
+                anima.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 3f)));
+                yield return null;
+            }
+            yield return new WaitForSeconds(.65f);
+            Vector2 from = _player.Player.transform.position;
+            Vector2 to = (Vector2)origin + Vector2.down * .65f;
+            _player.WalkUpForCutscene();
+            elapsed = 0f;
+            while (elapsed < .55f)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / .55f));
+                _player.SetPosition(Vector2.Lerp(from, to, t));
+                anima.transform.position = hover + Vector3.up * Mathf.Sin(t * Mathf.PI) * .12f;
+                yield return null;
+            }
+            _player.SetPosition(to);
+            _player.FaceUp(false);
+            Vector3 target = _player.Player.transform.position + Vector3.up * .4f;
+            elapsed = 0f;
+            while (elapsed < .85f)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / .85f));
+                anima.transform.position = Vector3.Lerp(hover, target, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * .25f;
+                anima.color = new Color(1f, 1f, 1f, 1f - Mathf.InverseLerp(.75f, 1f, t));
+                yield return null;
+            }
+            Destroy(anima.gameObject);
+        }
+        GameState.CollectThirdIngredient();
+        _audio.PlayCollect();
+        if (effects != null) effects.SoulMotes(_player.Player.transform.position);
+        yield return ShowQuestBanner("Anima obtained!");
+    }
+
+
+    private IEnumerator ShowQuestBanner(string value)
+    {
+        RectTransform panel = new GameObject("Anima banner", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<RectTransform>();
+        panel.SetParent(_root, false);
+        panel.anchorMin = panel.anchorMax = new Vector2(1f, 1f);
+        panel.pivot = new Vector2(1f, 1f);
+        panel.anchoredPosition = new Vector2(520f, -96f);
+        panel.sizeDelta = new Vector2(420f, 74f);
+
+        Image back = panel.GetComponent<Image>();
+        back.color = new Color(0.20f, 0.12f, 0.09f, 0f);
+        back.raycastTarget = false;
+
+        RectTransform border = new GameObject("Border", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<RectTransform>();
+        border.SetParent(panel, false);
+        border.anchorMin = Vector2.zero;
+        border.anchorMax = Vector2.one;
+        border.offsetMin = new Vector2(3f, 3f);
+        border.offsetMax = new Vector2(-3f, -3f);
+        Image borderImage = border.GetComponent<Image>();
+        borderImage.color = new Color(0.84f, 0.65f, 0.32f, 0f);
+        borderImage.raycastTarget = false;
+
+        RectTransform accent = new GameObject("Accent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<RectTransform>();
+        accent.SetParent(panel, false);
+        accent.anchorMin = new Vector2(0f, 0f);
+        accent.anchorMax = new Vector2(0f, 1f);
+        accent.pivot = new Vector2(0f, 0.5f);
+        accent.anchoredPosition = new Vector2(0f, 0f);
+        accent.sizeDelta = new Vector2(18f, -10f);
+        Image accentImage = accent.GetComponent<Image>();
+        accentImage.color = new Color(0.94f, 0.78f, 0.40f, 0f);
+        accentImage.raycastTarget = false;
+
+        TMP_Text label = Text(panel, value, new Vector2(26f, -4f), new Vector2(340f, 44f), 31f);
+        label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+        label.color = new Color(LWBFUI.Gold.r, LWBFUI.Gold.g, LWBFUI.Gold.b, 0f);
+
+        Vector2 hidden = new Vector2(520f, -96f);
+        Vector2 shown = new Vector2(-26f, -96f);
+        float elapsed = 0f;
+        while (elapsed < 0.32f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.32f));
+            panel.anchoredPosition = Vector2.Lerp(hidden, shown, t);
+            back.color = new Color(0.20f, 0.12f, 0.09f, 0.96f * t);
+            borderImage.color = new Color(0.84f, 0.65f, 0.32f, 0.80f * t);
+            accentImage.color = new Color(0.94f, 0.78f, 0.40f, 0.95f * t);
+            label.color = new Color(LWBFUI.Gold.r, LWBFUI.Gold.g, LWBFUI.Gold.b, t);
+            yield return null;
+        }
+
+        panel.anchoredPosition = shown;
+        back.color = new Color(0.20f, 0.12f, 0.09f, 0.96f);
+        borderImage.color = new Color(0.84f, 0.65f, 0.32f, 0.80f);
+        accentImage.color = new Color(0.94f, 0.78f, 0.40f, 0.95f);
+        label.color = new Color(0.231f, 0.141f, 0.094f, 1f);
+
+        yield return new WaitForSecondsRealtime(2.1f);
+
+        elapsed = 0f;
+        while (elapsed < 0.30f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.30f));
+            panel.anchoredPosition = Vector2.Lerp(shown, hidden, t);
+            float fade = 1f - t;
+            back.color = new Color(0.20f, 0.12f, 0.09f, 0.96f * fade);
+            borderImage.color = new Color(0.84f, 0.65f, 0.32f, 0.80f * fade);
+            accentImage.color = new Color(0.94f, 0.78f, 0.40f, 0.95f * fade);
+            label.color = new Color(LWBFUI.Gold.r, LWBFUI.Gold.g, LWBFUI.Gold.b, fade);
+            yield return null;
+        }
+
+        if (panel != null)
+            Destroy(panel.gameObject);
     }
 
     private IEnumerator HugCutscene()

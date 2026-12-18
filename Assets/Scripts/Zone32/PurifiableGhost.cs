@@ -13,7 +13,7 @@ public class PurifiableGhost : MonoBehaviour
     public enum GhostKind { Normal, Fast, Heavy }
     public float PurificationSeconds => _secondsToPurify;
     private float _recharge = 15f;
-    private Color _baseColor = new Color(0.53f, 0.49f, 0.75f);
+    private Color _baseColor = new Color(1f, .95f, 1f);
     private Zone32BossController _boss;
     private LanternAim _aim;
     private float _exposure;
@@ -21,6 +21,45 @@ public class PurifiableGhost : MonoBehaviour
     private Vector2 _position;
     private bool _finished;
     private Vector3 _scale;
+    private Vector3 _visualScale;
+    private static Sprite[,] _spiritFrames;
+    private int _direction;
+    private float _phase;
+
+    private void LoadSpiritFrames()
+    {
+        if (_spiritFrames != null && _spiritFrames[0, 0] != null) return;
+        _spiritFrames = new Sprite[3, 2];
+        string[] views = { "Front", "Side", "Back" };
+        for (int i = 0; i < views.Length; i++)
+            for (int f = 0; f < 2; f++)
+                _spiritFrames[i, f] = Resources.Load<Sprite>("LWBF/Spirits/" + views[i] + f);
+    }
+
+    private void UpdateSpiritVisual(float progress)
+    {
+        if (_visual == null) return;
+        Vector2 target = _boss.PlayerPosition - (Vector2)transform.position;
+        if (target.sqrMagnitude > 0.02f)
+        {
+            float x = Mathf.Abs(target.x), y = Mathf.Abs(target.y);
+            if (x > y * 1.12f) _direction = target.x > 0f ? 1 : 3;
+            else if (y > x * 1.12f) _direction = target.y > 0f ? 2 : 0;
+        }
+        bool purified = progress >= 0.8f && _purifiedSprite != null;
+        int frame = Mathf.FloorToInt((_age + _phase) * 4f) % 2;
+        int view = _direction == 3 ? 1 : _direction;
+        Sprite sprite = purified ? _purifiedSprite : _spiritFrames[view, frame];
+        if (sprite != null && _visual.sprite != sprite)
+        {
+            if (_boss.Effects != null && _boss.Effects.Pixel != null) _boss.Effects.AssignSprite(_visual, sprite);
+            else _visual.sprite = sprite;
+        }
+        _visual.flipX = !purified && _direction == 3;
+        float drift = Mathf.Sin((_age + _phase) * 4f);
+        _visual.transform.localScale = new Vector3(_visualScale.x * (1f + drift * .035f), _visualScale.y * (1f - drift * .045f), _visualScale.z);
+        _visual.color = Color.Lerp(_baseColor, new Color(1f, 1f, 0.78f), progress);
+    }
     private Transform _bar;
     private SpriteRenderer _barBorder;
     private SpriteRenderer _barBackground;
@@ -39,7 +78,7 @@ public class PurifiableGhost : MonoBehaviour
             _recharge = 10f;
             _contactRadius = 0.55f;
             transform.localScale *= 0.78f;
-            _baseColor = new Color(0.48f, 0.72f, 1f);
+            _baseColor = new Color(.75f, .91f, 1f);
         }
         else if (kind == GhostKind.Heavy)
         {
@@ -49,7 +88,7 @@ public class PurifiableGhost : MonoBehaviour
             _recharge = 25f;
             _contactRadius = 0.8f;
             transform.localScale *= 1.3f;
-            _baseColor = new Color(0.95f, 0.43f, 0.66f);
+            _baseColor = new Color(1f, .67f, .81f);
         }
         else
         {
@@ -60,6 +99,15 @@ public class PurifiableGhost : MonoBehaviour
             _visual = GetComponentInChildren<SpriteRenderer>();
         if (_visual != null && _boss.Effects != null && _boss.Effects.Pixel != null)
             _boss.Effects.AssignSprite(_visual, _visual.sprite);
+        LoadSpiritFrames();
+        _phase = Random.Range(0f, 2f);
+        if (_visual != null)
+        {
+            _visualScale = _visual.transform.localScale;
+            Vector2 direction = boss.PlayerPosition - (Vector2)transform.position;
+            _direction = Mathf.Abs(direction.x) > Mathf.Abs(direction.y) ? (direction.x > 0f ? 1 : 3) : (direction.y > 0f ? 2 : 0);
+            UpdateSpiritVisual(0f);
+        }
         BuildProgressBar();
     }
 
@@ -114,17 +162,7 @@ public class PurifiableGhost : MonoBehaviour
         float progress = Mathf.Clamp01(_exposure / Mathf.Max(0.01f, _secondsToPurify));
         transform.position = _position + Vector2.up * Mathf.Sin(_age * 3.8f) * 0.10f;
         transform.localScale = _scale * (1f + progress * 0.12f);
-        if (_visual != null)
-        {
-            _visual.color = Color.Lerp(_baseColor, new Color(1f, 1f, 0.78f), progress);
-            if (progress >= 0.8f && _purifiedSprite != null && _visual.sprite != _purifiedSprite)
-            {
-                if (_boss.Effects != null && _boss.Effects.Pixel != null)
-                    _boss.Effects.AssignSprite(_visual, _purifiedSprite);
-                else
-                    _visual.sprite = _purifiedSprite;
-            }
-        }
+        UpdateSpiritVisual(progress);
         UpdateProgressBar(progress, lit);
         if (progress >= 1f)
         {
