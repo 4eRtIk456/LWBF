@@ -5588,6 +5588,7 @@ MonoBehaviour:
   _curseCharge: {fileID: 8300000, guid: ff4b53e87e43532f90c70efb0a69f92b, type: 3}
   _purificationChime: {fileID: 8300000, guid: b64287b731e15876b0dbf0a79d7cd7e4, type: 3}
   _heartbeat: {fileID: 8300000, guid: d48ee4177162c43f38322ae64989099f, type: 3}
+  _morningBirds: {fileID: 8300000, guid: 65cd471d4ebc5903a47d0869d072d9f5, type: 3}
   _musicMixer: {fileID: 8230244179697014368, guid: ca4eb91e16f19a94f8abe3762305c4e1, type: 2}
   _sfxMixer: {fileID: -6944507523491263344, guid: ca4eb91e16f19a94f8abe3762305c4e1, type: 2}
 --- !u!114 &880000000000000105
@@ -5617,7 +5618,35 @@ MonoBehaviour:
   _phoebeWorried: {fileID: 21300000, guid: 165803e96ee8642188242992ccffc2b4, type: 3}
   _darknessLeft: {fileID: 21300000, guid: ed5be6c899595df2937d5a6a5f2a7428, type: 3}
   _darknessRight: {fileID: 21300000, guid: f202cc5c9e555cc7be2fb9748c9e2490, type: 3}
-  _goodEndingArt: {fileID: 21300000, guid: 83e440f7df47591b87b02a788f0a764d, type: 3}
+  _badRootFrames:
+  - {fileID: 21300000, guid: 62fef632dc235b81b7f876117051bbd7, type: 3}
+  - {fileID: 21300000, guid: 086395e8e6b15b91a72d2773c750c7d1, type: 3}
+  - {fileID: 21300000, guid: 8ce2f4023ccf5f51a821ac1d22724891, type: 3}
+  - {fileID: 21300000, guid: 27c11d997b875a93a1f78964a74f6334, type: 3}
+  - {fileID: 21300000, guid: 18e504c9a72a5ebd8cb7421ffe314407, type: 3}
+  - {fileID: 21300000, guid: 99d14f27dfa959688e06182479c60996, type: 3}
+  - {fileID: 21300000, guid: f7c77eabf96158c2a812c687086fbf29, type: 3}
+  - {fileID: 21300000, guid: c6134f443ec25e8fb5411ceea0a66dd0, type: 3}
+  - {fileID: 21300000, guid: 61cf7ad1927a5008b564647a5afec560, type: 3}
+  - {fileID: 21300000, guid: 7ca6a46c38ed535795ab998a169297b2, type: 3}
+  - {fileID: 21300000, guid: 0ecaa12442425f59ad0295e4164cdaec, type: 3}
+  - {fileID: 21300000, guid: 1c96550f45c655979db20b75a8570be2, type: 3}
+  - {fileID: 21300000, guid: 41596ebaaa6654b782fda6b151039e37, type: 3}
+  - {fileID: 21300000, guid: 7f7649a378395e09ab2cbf96076c9f8a, type: 3}
+  - {fileID: 21300000, guid: fc323ba672c759bc8577153479e0df1f, type: 3}
+  - {fileID: 21300000, guid: 0d0da06aab5f5a29884f16dea4d17b75, type: 3}
+  _badVignette: {fileID: 21300000, guid: cb7c51573daa570b90d6e2c12249b1ba, type: 3}
+  _badIvySilhouette: {fileID: 21300000, guid: 5dbb397e4c01555ea074d62abe313bf7, type: 3}
+  _badCorruptionFrames:
+  - {fileID: 21300000, guid: 63d0fbcc53ff5719813d6f2aec51553e, type: 3}
+  - {fileID: 21300000, guid: c6ab2266240e5f2e88868d2a8aaae0be, type: 3}
+  - {fileID: 21300000, guid: 0db70e29908f5d0386ea1f09d68c5d92, type: 3}
+  - {fileID: 21300000, guid: c919f774f0c35653b6e415449eca3192, type: 3}
+  - {fileID: 21300000, guid: 28238949c71259199d5a4a3ab639eb96, type: 3}
+  - {fileID: 21300000, guid: ff4076740c165396a90f0a1f1a830a79, type: 3}
+  - {fileID: 21300000, guid: 3563ce074b8953819396f489929b9276, type: 3}
+  - {fileID: 21300000, guid: 6c7dcccff58956c281393a88170ed78c, type: 3}
+  _goodEndingArt: {fileID: 21300000, guid: 8fdce83ddf70543e90e095dd79eafd82, type: 3}
   _hugSprite: {fileID: 0}
   _hugFrames:
   - {fileID: 21300000, guid: 17975c06e0a75f958e2c1cb770931b84, type: 3}
@@ -11060,6 +11089,11 @@ MonoBehaviour:
   _leaf: {fileID: 21300000, guid: f119e2298f335801bdbdefe5ea3170f9, type: 3}
   _spark: {fileID: 21300000, guid: 4d65ab562da7587b9201c2c4ce8d6ce3, type: 3}
   _seal: {fileID: 21300000, guid: d58a2754b759597da3d72503183500a3, type: 3}
+  _forestLight: {fileID: 2034114823}
+  _blessingWave: {fileID: 21300000, guid: f28ac36bac1d5a4abaf361cd01000f50, type: 3}
+  _sprout: {fileID: 21300000, guid: 4d55664f1411562ca4dbe6c492bc0fce, type: 3}
+  _daisies: {fileID: 21300000, guid: fddaaad1527f34281b0b581610668a40, type: 3}
+  _bellflower: {fileID: 21300000, guid: 97bdb74925cd4434dac82d152ebe4689, type: 3}
 --- !u!1 &880000000000000600
 GameObject:
   m_ObjectHideFlags: 0

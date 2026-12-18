@@ -30,6 +30,7 @@ public class Zone32BossController : MonoBehaviour
     private Coroutine _shake;
     private Vector3 _shakeOrigin;
     private bool _recognitionShown;
+    private bool _victorySlowMotion;
     private Zone32VisualEffects _effects;
     public Zone32VisualEffects Effects => _effects;
     [SerializeField] private float _spiritShotInterval = 2.2f;
@@ -179,6 +180,8 @@ public class Zone32BossController : MonoBehaviour
             return;
         _purification = Mathf.Min(100f, _purification + _purificationPerGhost);
         _ui.SetPurification(Mathf.RoundToInt(_purification));
+        if (_effects != null)
+            _effects.SetForestPurification(_purification);
         UpdateRage();
         if (_purification < 100f)
             _fragments.Add(_waves.SpawnFragment(this, position, recharge));
@@ -205,6 +208,8 @@ public class Zone32BossController : MonoBehaviour
         if (gain > 0f)
             _ui.Feedback(PlayerPosition, gain, _camera);
         _audio.PlayCollect();
+        if (_effects != null)
+            _effects.CollectLight(fragment.transform.position, _playerSetup.Aim.CurrentOrigin != null ? _playerSetup.Aim.CurrentOrigin : _playerSetup.Player.transform);
     }
 
     public void ShowAttack(string attack)
@@ -292,7 +297,7 @@ public class Zone32BossController : MonoBehaviour
         StopShake();
         _state = next;
         _playerSetup.Lock();
-        _audio.EndBattleAudio();
+        _audio.EndBattleAudio(next == BattleState.Defeat);
         _waves.Clear(next == BattleState.Victory);
         _projectiles.Clear();
         _ghosts.Clear();
@@ -318,6 +323,11 @@ public class Zone32BossController : MonoBehaviour
     {
         _ui.SetPhase("Ivy is free");
         _waves.DissolveAura();
+        _victorySlowMotion = true;
+        Time.timeScale = 0.28f;
+        yield return new WaitForSecondsRealtime(0.85f);
+        Time.timeScale = 1f;
+        _victorySlowMotion = false;
         yield return _endings.TransformIvy();
         _playerSetup.AllowApproach();
         _ui.SetPhase("Approach Ivy");
@@ -353,6 +363,8 @@ public class Zone32BossController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_victorySlowMotion)
+            Time.timeScale = 1f;
         StopShake();
         if (_playerSetup != null && _playerSetup.Energy != null)
             _playerSetup.Energy.OnEnergyChanged -= OnEnergyChanged;

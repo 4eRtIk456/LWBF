@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 public class Zone32VisualEffects : MonoBehaviour
 {
@@ -9,6 +10,16 @@ public class Zone32VisualEffects : MonoBehaviour
     [SerializeField] private Sprite _leaf;
     [SerializeField] private Sprite _spark;
     [SerializeField] private Sprite _seal;
+    [SerializeField] private Light2D _forestLight;
+    [SerializeField] private Sprite _blessingWave;
+    [SerializeField] private Sprite _sprout;
+    [SerializeField] private Sprite _daisies;
+    [SerializeField] private Sprite _bellflower;
+    private Color _forestStartColor;
+    private float _forestStartIntensity;
+    private float _forestProgress;
+    private float _forestTarget;
+    private bool _restorationStarted;
     private readonly Zone32TextureBindings _textureBindings = new Zone32TextureBindings();
     private readonly List<SpriteRenderer> _leaves = new List<SpriteRenderer>();
     private readonly List<SpriteRenderer> _fireflies = new List<SpriteRenderer>();
@@ -33,6 +44,11 @@ public class Zone32VisualEffects : MonoBehaviour
             return;
         _initialized = true;
         _material = reference.sharedMaterial;
+        if (_forestLight != null)
+        {
+            _forestStartColor = _forestLight.color;
+            _forestStartIntensity = _forestLight.intensity;
+        }
         _interactiveLayer = SortingLayer.NameToID("Interactive");
         _groundLayer = SortingLayer.NameToID("GroundDecor");
         for (int i = 0; i < 15; i++)
@@ -201,10 +217,171 @@ public class Zone32VisualEffects : MonoBehaviour
                 Destroy(piece.gameObject);
     }
 
+    public void SetForestPurification(float percentage)
+    {
+        _forestTarget = Mathf.Clamp01(percentage / 100f) * 0.70f;
+    }
+
+    public void CollectLight(Vector3 from, Transform target)
+    {
+        if (_initialized && target != null)
+            StartCoroutine(CollectLightRoutine(from, target));
+    }
+
+    private IEnumerator CollectLightRoutine(Vector3 from, Transform target)
+    {
+        const int count = 12;
+        SpriteRenderer[] motes = new SpriteRenderer[count];
+        Vector2[] offsets = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            float angle = i * Mathf.PI * 2f / count;
+            offsets[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Range(0.35f, 0.85f);
+            motes[i] = NewVisual("Collected light", _spark, transform, _interactiveLayer, 1010);
+            motes[i].transform.position = from;
+            motes[i].transform.localScale = Vector3.one * Range(0.12f, 0.25f);
+            motes[i].color = new Color(1f, 0.79f, 0.29f, 0.9f);
+        }
+        float elapsed = 0f;
+        while (elapsed < 0.65f && target != null)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / 0.65f);
+            Vector3 goal = target.position + new Vector3(0.12f, 0.15f, 0f);
+            for (int i = 0; i < count; i++)
+            {
+                float delayed = Mathf.Clamp01((t - i * 0.012f) / (1f - i * 0.012f));
+                float ease = delayed * delayed;
+                motes[i].transform.position = Vector3.Lerp(from, goal, ease) + (Vector3)(offsets[i] * Mathf.Sin(delayed * Mathf.PI));
+                motes[i].color = new Color(1f, 0.85f, 0.40f, Mathf.Sin(delayed * Mathf.PI * 0.87f) * (1f - delayed * delayed));
+            }
+            yield return null;
+        }
+        foreach (SpriteRenderer mote in motes)
+            if (mote != null)
+                Destroy(mote.gameObject);
+    }
+
+    public void RestoreForest(Vector2 center)
+    {
+        if (!_initialized || _restorationStarted)
+            return;
+        _restorationStarted = true;
+        _forestTarget = 1f;
+        StartCoroutine(ForestRestoration(center));
+    }
+
+    private IEnumerator ForestRestoration(Vector2 center)
+    {
+        Vector2[] positions = {
+            new Vector2(-8.0f, 4.8f), new Vector2(-6.5f, 5.1f), new Vector2(-4.4f, 5.5f),
+            new Vector2(-2.55f, 5.0f), new Vector2(2.1f, 5.15f), new Vector2(4.4f, 5.45f),
+            new Vector2(6.45f, 4.9f), new Vector2(8.35f, 4.85f), new Vector2(-8.7f, 2.75f),
+            new Vector2(-9.25f, 1.2f), new Vector2(-8.7f, -0.45f), new Vector2(-9.2f, -2.5f),
+            new Vector2(-8.3f, -4.2f), new Vector2(-6.8f, -5.25f), new Vector2(8.65f, 2.7f),
+            new Vector2(9.2f, 1.4f), new Vector2(8.75f, -0.40f), new Vector2(9.15f, -2.55f),
+            new Vector2(8.25f, -4.15f), new Vector2(6.75f, -5.25f), new Vector2(-3.0f, 3.7f),
+            new Vector2(3.05f, 3.6f), new Vector2(-7.2f, -3.5f), new Vector2(7.2f, -3.4f)
+        };
+        SpriteRenderer wave = _blessingWave != null ? NewVisual("Purification wave", _blessingWave, transform, _groundLayer, 95) : null;
+        if (wave != null)
+        {
+            wave.transform.position = center;
+            wave.transform.localScale = Vector3.one * 0.5f;
+            wave.color = Color.clear;
+        }
+        SpriteRenderer[] plants = new SpriteRenderer[positions.Length];
+        float[] size = new float[positions.Length];
+        for (int i = 0; i < positions.Length; i++)
+        {
+            Sprite sprite = i % 3 == 0 ? _daisies : i % 3 == 1 ? _bellflower : _sprout;
+            if (sprite == null)
+                continue;
+            plants[i] = NewVisual("Forest renewed " + i, sprite, transform, _groundLayer, 24);
+            plants[i].transform.position = positions[i];
+            size[i] = sprite == _sprout ? Range(0.48f, 0.8f) : Range(0.21f, 0.33f);
+            plants[i].transform.localScale = Vector3.zero;
+            plants[i].color = Color.clear;
+            plants[i].flipX = i % 2 == 0;
+        }
+        const float duration = 3.3f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float radius = Mathf.Lerp(0.3f, 17f, Mathf.SmoothStep(0f, 1f, t));
+            if (wave != null)
+            {
+                wave.transform.localScale = new Vector3(radius * 2.18f, radius * 2.18f, 1f);
+                wave.color = new Color(1f, 0.94f, 0.68f, 0.7f * Mathf.Sin(t * Mathf.PI));
+            }
+            for (int i = 0; i < plants.Length; i++)
+            {
+                if (plants[i] == null)
+                    continue;
+                float growth = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((radius - Vector2.Distance(center, positions[i])) / 2.15f));
+                plants[i].transform.localScale = Vector3.one * size[i] * growth;
+                plants[i].color = new Color(0.87f, 0.92f, 0.81f, growth);
+            }
+            yield return null;
+        }
+        if (wave != null)
+            Destroy(wave.gameObject);
+        for (int i = 0; i < plants.Length; i++)
+        {
+            if (plants[i] == null)
+                continue;
+            plants[i].transform.localScale = Vector3.one * size[i];
+            plants[i].color = new Color(0.87f, 0.92f, 0.81f, 1f);
+        }
+    }
+
+    public void SoulMotes(Vector3 center)
+    {
+        if (_initialized)
+            StartCoroutine(SoulMotesRoutine(center));
+    }
+
+    private IEnumerator SoulMotesRoutine(Vector3 center)
+    {
+        const int count = 32;
+        SpriteRenderer[] stars = new SpriteRenderer[count];
+        Vector2[] offsets = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            offsets[i] = new Vector2(Range(-0.7f, 0.7f), Range(-0.48f, 0.55f));
+            stars[i] = NewVisual("Ivy ascending light", _spark, transform, _interactiveLayer, 1050);
+            stars[i].transform.localScale = Vector3.one * Range(0.10f, 0.26f);
+            stars[i].color = Color.clear;
+        }
+        float time = 0f;
+        while (time < 3.5f)
+        {
+            time += Time.deltaTime;
+            for (int i = 0; i < stars.Length; i++)
+            {
+                float t = Mathf.Clamp01((time - i * 0.035f) / 2.3f);
+                stars[i].transform.position = center + (Vector3)offsets[i] * (1f - t * 0.6f) + new Vector3(Mathf.Sin(t * 7f + i) * 0.22f, t * 3.7f, 0f);
+                stars[i].color = new Color(1f, 0.91f, 0.58f, Mathf.Sin(t * Mathf.PI) * 0.96f);
+            }
+            yield return null;
+        }
+        foreach (SpriteRenderer star in stars)
+            if (star != null)
+                Destroy(star.gameObject);
+    }
+
     private void Update()
     {
         if (!_initialized || Time.deltaTime <= 0f)
             return;
+        if (_forestLight != null)
+        {
+            _forestProgress = Mathf.MoveTowards(_forestProgress, _forestTarget, Time.deltaTime * 0.15f);
+            _forestLight.color = Color.Lerp(_forestStartColor, new Color(1f, 0.94f, 0.77f), _forestProgress);
+            _forestLight.intensity = Mathf.Lerp(_forestStartIntensity, 0.70f, _forestProgress);
+        }
         float t = Time.time;
         for (int i = 0; i < _leaves.Count; i++)
         {
@@ -219,6 +396,8 @@ public class Zone32VisualEffects : MonoBehaviour
             }
             leaf.transform.position = p;
             leaf.transform.rotation = Quaternion.Euler(0f, 0f, (t * (36f + i % 4 * 13f) + i * 31f) % 360f);
+            if (_restorationStarted)
+                leaf.color = new Color(0.9f, 0.84f, 0.72f, Mathf.Lerp(0.65f, 0.12f, Mathf.InverseLerp(0.70f, 1f, _forestProgress)));
         }
         if (_charge != null && _charge.activeSelf)
         {

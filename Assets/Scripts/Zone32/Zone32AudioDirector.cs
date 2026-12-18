@@ -15,6 +15,7 @@ public class Zone32AudioDirector : MonoBehaviour
     [SerializeField] private AudioClip _curseCharge;
     [SerializeField] private AudioClip _purificationChime;
     [SerializeField] private AudioClip _heartbeat;
+    [SerializeField] private AudioClip _morningBirds;
     [SerializeField] private AudioMixerGroup _musicMixer;
     [SerializeField] private AudioMixerGroup _sfxMixer;
     private AudioSource _music;
@@ -23,6 +24,8 @@ public class Zone32AudioDirector : MonoBehaviour
     private AudioSource _ambience;
     private AudioSource _pulse;
     private AudioSource _curse;
+    private AudioSource _birds;
+    private bool _defeatPulse;
     private Coroutine _musicFade;
     private Coroutine _ambienceFade;
     private float _pulseVolume;
@@ -43,6 +46,8 @@ public class Zone32AudioDirector : MonoBehaviour
         _pulse = Source(_sfxMixer, true);
         _pulse.volume = 0f;
         _curse = Source(_sfxMixer, false);
+        _birds = Source(_sfxMixer, true);
+        _birds.volume = 0f;
     }
 
     private AudioSource Source(AudioMixerGroup mixer, bool loop)
@@ -77,8 +82,54 @@ public class Zone32AudioDirector : MonoBehaviour
 
     public void PlayBad()
     {
-        EndBattleAudio();
+        EndBattleAudio(true);
         PlayImmediate(_badMusic);
+    }
+
+    public void BeginMorning()
+    {
+        if (_morningBirds != null && !_birds.isPlaying)
+            StartCoroutine(MorningFade());
+    }
+
+    private IEnumerator MorningFade()
+    {
+        _birds.clip = _morningBirds;
+        _birds.volume = 0f;
+        _birds.Play();
+        float elapsed = 0f;
+        while (elapsed < 2.8f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            _birds.volume = Mathf.Lerp(0f, 0.38f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 2.8f)));
+            yield return null;
+        }
+        _birds.volume = 0.38f;
+    }
+
+    public IEnumerator FadeBadEnding(float duration)
+    {
+        float startPulse = _pulse.volume;
+        float startMusic = _music.volume;
+        float startPitch = _pulse.pitch;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            _pulse.volume = Mathf.Lerp(startPulse, 0f, t);
+            _pulse.pitch = Mathf.Lerp(startPitch, 0.62f, t);
+            _music.volume = Mathf.Lerp(startMusic, 0f, t);
+            yield return null;
+        }
+        _pulse.Stop();
+        _music.Stop();
+        _pulse.volume = 0f;
+        _music.volume = 0f;
+        _pulse.pitch = 1f;
+        _heartbeatWanted = false;
+        _pulseVolume = 0f;
+        _defeatPulse = false;
     }
 
     public void PlayAttack() => PlaySound(_attack, 0.25f);
@@ -113,12 +164,24 @@ public class Zone32AudioDirector : MonoBehaviour
             _pulse.clip = _heartbeat;
     }
 
-    public void EndBattleAudio()
+    public void EndBattleAudio(bool preserveDefeatPulse = false)
     {
-        _heartbeatWanted = false;
+        _defeatPulse = preserveDefeatPulse && _heartbeat != null;
+        _heartbeatWanted = _defeatPulse;
         _pulseVolume = 0f;
-        _pulse.Stop();
-        _pulse.volume = 0f;
+        if (_defeatPulse)
+        {
+            _pulse.clip = _heartbeat;
+            _pulse.pitch = 1f;
+            _pulse.volume = 0.50f;
+            if (!_pulse.isPlaying)
+                _pulse.Play();
+        }
+        else
+        {
+            _pulse.Stop();
+            _pulse.volume = 0f;
+        }
         _ambientWanted = false;
         StopCurseCharge();
         if (_ambienceFade == null && _ambience != null && _ambience.isPlaying)
@@ -197,6 +260,7 @@ public class Zone32AudioDirector : MonoBehaviour
                 _ambience.Pause();
                 _pulse.Pause();
                 _curse.Pause();
+                _birds.Pause();
             }
             else
             {
@@ -205,9 +269,10 @@ public class Zone32AudioDirector : MonoBehaviour
                 if (_heartbeatWanted)
                     _pulse.UnPause();
                 _curse.UnPause();
+                _birds.UnPause();
             }
         }
-        if (_paused)
+        if (_paused || _defeatPulse)
             return;
         if (_heartbeatWanted && !_pulse.isPlaying)
             _pulse.Play();

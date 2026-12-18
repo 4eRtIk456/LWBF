@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -22,6 +23,10 @@ public class Zone32EndingController : MonoBehaviour
     [SerializeField] private Sprite _phoebeWorried;
     [SerializeField] private Sprite _darknessLeft;
     [SerializeField] private Sprite _darknessRight;
+    [SerializeField] private Sprite[] _badRootFrames;
+    [SerializeField] private Sprite _badVignette;
+    [SerializeField] private Sprite _badIvySilhouette;
+    [SerializeField] private Sprite[] _badCorruptionFrames;
     [SerializeField] private Sprite _goodEndingArt;
     [SerializeField] private Sprite _hugSprite;
     [SerializeField] private Sprite[] _hugFrames;
@@ -32,6 +37,10 @@ public class Zone32EndingController : MonoBehaviour
     private Image _fade;
     private GameObject _panel;
     private bool _portraitMode;
+    private Sprite _normalIvySprite;
+    private SpriteRenderer _embraceVisual;
+    private Coroutine _embraceBreathing;
+    private readonly List<SpriteRenderer> _hiddenPlayerRenderers = new List<SpriteRenderer>();
 
     public Vector3 IvyPosition => _purified.transform.position;
     public SpriteRenderer PurifiedRenderer => _purified;
@@ -131,7 +140,11 @@ public class Zone32EndingController : MonoBehaviour
         }
         _audio.PlayGood();
         if (effects != null)
+        {
             effects.BeginFireflies(IvyPosition);
+            effects.RestoreForest(IvyPosition);
+        }
+        _audio.BeginMorning();
         Color glow = _purifiedOutline != null ? _purifiedOutline.color : Color.white;
         float targetAlpha = glow.a;
         float glowTime = 0f;
@@ -198,6 +211,7 @@ public class Zone32EndingController : MonoBehaviour
             _camera.transform.position = Vector3.Lerp(cameraStart, cameraEnd, t);
             yield return null;
         }
+        _normalIvySprite = _purified.sprite;
         if (_hugFrames != null && _hugFrames.Length > 0 && _hugFrames[0] != null)
             yield return AnimateEmbrace();
         else if (_hugSprite != null)
@@ -205,19 +219,22 @@ public class Zone32EndingController : MonoBehaviour
             if (_purifiedOutline != null)
                 _purifiedOutline.enabled = false;
             _purified.sprite = _hugSprite;
-            foreach (SpriteRenderer renderer in _player.Player.GetComponentsInChildren<SpriteRenderer>(true))
-                renderer.enabled = false;
+            HidePlayerForEmbrace();
         }
         yield return new WaitForSeconds(0.65f);
         BeginDialogue(_normalPortrait);
-        yield return Line("Phoebe", "Ivy...? Is that really you?", PhoebeExpression.Worried);
-        yield return Line("Ivy", "Phoebe... After everything I've done, you still came back for me?");
-        yield return Line("Phoebe", "Of course I did. I never wanted to lose you.", PhoebeExpression.Neutral);
-        yield return Line("Ivy", "I was so afraid of the light... I had forgotten how warm it could be.");
-        yield return Line("Phoebe", "You don't have to be afraid anymore. Let's go home.", PhoebeExpression.Happy);
-        yield return Line("Ivy", "...Together?");
-        yield return Line("Phoebe", "Together.", PhoebeExpression.Happy);
+        yield return Line("Phoebe", "Ivy...? I finally found you.", PhoebeExpression.Worried);
+        yield return Line("Ivy", "Phoebe... You came back for me, even after everything I did.");
+        yield return Line("Phoebe", "I thought I could bring you home. Can you stay with me now?", PhoebeExpression.Worried);
+        yield return Line("Ivy", "I was already gone, Phoebe. Only my soul remained, trapped in the forest.");
+        yield return Line("Ivy", "Your light has freed us both. I can finally rest.");
+        yield return Line("Phoebe", "But I don't know how to say goodbye.", PhoebeExpression.Worried);
+        yield return Line("Ivy", "Then remember me as I was. Not as the shadow you fought. Let that be enough.");
+        yield return Line("Phoebe", "I'll carry you with me. Always.", PhoebeExpression.Neutral);
+        yield return Line("Ivy", "Thank you, Phoebe. It's time for me to go.");
+        yield return Line("Phoebe", "Goodbye, Ivy.", PhoebeExpression.Worried);
         EndDialogue();
+        yield return ReleaseEmbraceAndAscend(cameraStart, startSize);
         yield return Fade(0f, 1f, 1.2f);
         ShowGoodPanel();
         yield return Fade(1f, 0f, 1.45f);
@@ -233,14 +250,14 @@ public class Zone32EndingController : MonoBehaviour
         hug.transform.SetParent(transform, false);
         hug.transform.position = center;
         SpriteRenderer visual = hug.GetComponent<SpriteRenderer>();
+        _embraceVisual = visual;
         visual.sharedMaterial = material;
         visual.sortingLayerID = layer;
         visual.sortingOrder = order;
         SetEmbraceSprite(visual, _hugFrames[0]);
         visual.color = new Color(0.91f, 0.88f, 0.86f, 1f);
         _purified.gameObject.SetActive(false);
-        foreach (SpriteRenderer renderer in _player.Player.GetComponentsInChildren<SpriteRenderer>(true))
-            renderer.enabled = false;
+        HidePlayerForEmbrace();
         for (int i = 0; i < _hugFrames.Length; i++)
         {
             if (_hugFrames[i] != null)
@@ -248,7 +265,7 @@ public class Zone32EndingController : MonoBehaviour
             yield return new WaitForSeconds(i == 0 ? 0.28f : 0.18f);
         }
         if (_hugFrames.Length >= 4 && _hugFrames[2] != null && _hugFrames[3] != null)
-            StartCoroutine(EmbraceBreathing(visual));
+            _embraceBreathing = StartCoroutine(EmbraceBreathing(visual));
     }
 
     private void SetEmbraceSprite(SpriteRenderer visual, Sprite sprite)
@@ -273,6 +290,98 @@ public class Zone32EndingController : MonoBehaviour
         }
     }
 
+    private void HidePlayerForEmbrace()
+    {
+        _hiddenPlayerRenderers.Clear();
+        foreach (SpriteRenderer renderer in _player.Player.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            if (!renderer.enabled)
+                continue;
+            _hiddenPlayerRenderers.Add(renderer);
+            renderer.enabled = false;
+        }
+    }
+
+    private IEnumerator ReleaseEmbraceAndAscend(Vector3 cameraRest, float cameraRestSize)
+    {
+        yield return new WaitForSeconds(0.45f);
+        if (_embraceBreathing != null)
+        {
+            StopCoroutine(_embraceBreathing);
+            _embraceBreathing = null;
+        }
+        if (_embraceVisual != null)
+        {
+            _embraceVisual.gameObject.SetActive(false);
+            Destroy(_embraceVisual.gameObject);
+        }
+        if (_normalIvySprite != null)
+            SetEmbraceSprite(_purified, _normalIvySprite);
+        _purified.gameObject.SetActive(true);
+        _purified.color = new Color(0.85f, 0.82f, 0.81f, 1f);
+        if (_purifiedOutline != null)
+            _purifiedOutline.enabled = true;
+        foreach (SpriteRenderer renderer in _hiddenPlayerRenderers)
+            if (renderer != null)
+                renderer.enabled = true;
+        _hiddenPlayerRenderers.Clear();
+        _player.FaceUp(false);
+
+        Vector3 origin = _purified.transform.position;
+        Vector2 playerFrom = _player.Player.transform.position;
+        Vector2 playerTo = (Vector2)origin + Vector2.down * 1.05f;
+        float back = 0f;
+        while (back < 0.5f)
+        {
+            back += Time.deltaTime;
+            _player.SetPosition(Vector2.Lerp(playerFrom, playerTo, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(back / 0.5f))));
+            yield return null;
+        }
+        _player.SetPosition(playerTo);
+        yield return new WaitForSeconds(0.35f);
+        Zone32VisualEffects effects = GetComponent<Zone32VisualEffects>();
+        if (effects != null)
+            effects.SoulMotes(origin);
+        _audio.PlayPurification();
+        Vector3 scale = _purified.transform.localScale;
+        Vector3 camFrom = _camera.transform.position;
+        float sizeFrom = _camera.orthographicSize;
+        Vector3 lightFrom = _ivyLight != null ? _ivyLight.transform.position : origin;
+        Color outline = _purifiedOutline != null ? _purifiedOutline.color : Color.white;
+        float elapsed = 0f;
+        const float duration = 3.15f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float rise = Mathf.SmoothStep(0f, 1f, t);
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.43f, 1f, t));
+            Vector3 delta = new Vector3(Mathf.Sin(rise * Mathf.PI) * 0.16f, rise * 3.6f, 0f);
+            _purified.transform.position = origin + delta;
+            _purified.transform.localScale = scale * Mathf.Lerp(1f, 0.28f, rise);
+            _purified.color = new Color(1f, 0.94f, 0.77f, fade);
+            if (_purifiedOutline != null)
+                _purifiedOutline.color = new Color(outline.r, outline.g, outline.b, outline.a * fade);
+            if (_ivyLight != null)
+            {
+                _ivyLight.transform.position = lightFrom + delta;
+                _ivyLight.intensity = (0.27f + Mathf.Sin(t * Mathf.PI) * 0.19f) * fade;
+            }
+            _camera.orthographicSize = Mathf.Lerp(sizeFrom, cameraRestSize, rise);
+            _camera.transform.position = Vector3.Lerp(camFrom, cameraRest, rise);
+            yield return null;
+        }
+        _purified.gameObject.SetActive(false);
+        if (_ivyLight != null)
+        {
+            _ivyLight.intensity = 0f;
+            _ivyLight.enabled = false;
+        }
+        _camera.orthographicSize = cameraRestSize;
+        _camera.transform.position = cameraRest;
+        yield return new WaitForSeconds(1.25f);
+    }
+
     public IEnumerator Bad()
     {
         _player.Extinguish();
@@ -287,25 +396,176 @@ public class Zone32EndingController : MonoBehaviour
         yield return Line("Phoebe", "Ivy... please...", PhoebeExpression.Worried);
         EndDialogue();
         yield return Fade(0f, 1f, 0.6f);
-        Transform panel = MakePanel(new Color(0.055f, 0.037f, 0.08f));
-        Image portrait = PurificationUI.MakeImage("Phoebe", panel, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(760f, 840f), _phoebeWorried, Color.white);
+        Transform panel = MakePanel(new Color(0.066f, 0.047f, 0.091f));
+        Canvas.ForceUpdateCanvases();
+        RectTransform panelRect = (RectTransform)panel;
+        float width = panelRect.rect.width;
+        float height = panelRect.rect.height;
+        Image shadowIvy = null;
+        if (_badIvySilhouette != null)
+        {
+            float shadowHeight = height * 1.04f;
+            shadowIvy = PurificationUI.MakeImage("Ivy behind the shadows", panel, new Vector2(0.65f, 0f), Vector2.zero, new Vector2(shadowHeight * _badIvySilhouette.rect.width / _badIvySilhouette.rect.height, shadowHeight), _badIvySilhouette, Color.clear);
+            shadowIvy.rectTransform.pivot = new Vector2(0.5f, 0f);
+            shadowIvy.rectTransform.anchoredPosition = new Vector2(0f, -30f);
+            shadowIvy.preserveAspect = true;
+        }
+        List<BadTendril> tendrils = new List<BadTendril>();
+        tendrils.Add(MakeBadTendril(panel, false, 0.79f, 0.48f, 0.28f, -15f, 0.76f, 2.0f, 0.62f, 1, true, width, height));
+        tendrils.Add(MakeBadTendril(panel, true, 0.84f, 0.43f, 0.24f, -24f, 1.14f, 1.8f, 0.56f, 7, false, width, height));
+        tendrils.Add(MakeBadTendril(panel, true, 0.53f, 0.52f, 0.30f, 17f, 0.40f, 1.8f, 0.68f, 4, true, width, height));
+        tendrils.Add(MakeBadTendril(panel, false, 0.52f, 0.50f, 0.27f, -14f, 0.95f, 1.8f, 0.65f, 10, true, width, height));
+
+        float portraitHeight = height * 0.92f;
+        float portraitAspect = _phoebeWorried != null && _phoebeWorried.rect.height > 0f ? _phoebeWorried.rect.width / _phoebeWorried.rect.height : 720f / 954f;
+        portraitHeight = Mathf.Min(portraitHeight, width * 0.82f / portraitAspect);
+        Image portrait = PurificationUI.MakeImage("Phoebe", panel, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(portraitHeight * portraitAspect, portraitHeight), _phoebeWorried, Color.white);
+        portrait.rectTransform.pivot = new Vector2(0.5f, 0f);
+        portrait.rectTransform.anchoredPosition = Vector2.zero;
         portrait.preserveAspect = true;
-        Image left = PurificationUI.MakeImage("Dark tendrils left", panel, new Vector2(0f, 0.5f), new Vector2(-650f, 0f), new Vector2(1150f, 1080f), _darknessLeft, Color.white);
-        Image right = PurificationUI.MakeImage("Dark tendrils right", panel, new Vector2(1f, 0.5f), new Vector2(650f, 0f), new Vector2(1150f, 1080f), _darknessRight, Color.white);
-        yield return Fade(1f, 0f, 0.65f);
+        Image corruption = null;
+        if (_badCorruptionFrames != null && _badCorruptionFrames.Length > 0)
+        {
+            corruption = PurificationUI.MakeImage("Corruption spreading", portrait.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, _badCorruptionFrames[0], Color.clear);
+            Stretch(corruption.rectTransform);
+            corruption.preserveAspect = false;
+        }
+
+        tendrils.Add(MakeBadTendril(panel, false, 0.05f, 0.63f, 0.34f, 19f, 0.10f, 1.85f, 0.94f, 3, false, width, height));
+        tendrils.Add(MakeBadTendril(panel, true, 0.03f, 0.57f, 0.31f, 29f, 0.27f, 1.75f, 0.88f, 9, false, width, height));
+        tendrils.Add(MakeBadTendril(panel, true, 0.31f, 0.59f, 0.30f, 6f, 0.78f, 1.95f, 0.94f, 6, true, width, height));
+        tendrils.Add(MakeBadTendril(panel, false, 0.30f, 0.60f, 0.29f, 10f, 1.18f, 1.75f, 0.96f, 13, false, width, height));
+        tendrils.Add(MakeBadTendril(panel, true, 0.12f, 0.68f, 0.36f, 20f, 1.55f, 1.70f, 0.99f, 1, true, width, height));
+
+        Image vignette = null;
+        if (_badVignette != null)
+        {
+            vignette = PurificationUI.MakeImage("Deepening shadow", panel, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, _badVignette, new Color(1f, 1f, 1f, 0.40f));
+            Stretch(vignette.rectTransform);
+        }
+        AnimateBadTendrils(tendrils, 0f);
+        yield return Fade(1f, 0f, 0.80f);
+        StartCoroutine(_audio.FadeBadEnding(3.20f));
         float elapsed = 0f;
-        while (elapsed < 2.5f)
+        const float captureDuration = 3.45f;
+        while (elapsed < captureDuration)
         {
             elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 2.5f));
-            left.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-650f, 575f, t), 0f);
-            right.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(650f, -575f, t), 0f);
-            portrait.color = Color.Lerp(Color.white, new Color(0.18f, 0.13f, 0.24f), t);
+            AnimateBadTendrils(tendrils, elapsed);
+            float capture = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, captureDuration, elapsed));
+            portrait.color = Color.Lerp(Color.white, new Color(0.43f, 0.34f, 0.49f), capture);
+            float shake = Mathf.Sin(capture * Mathf.PI) * 4.5f;
+            portrait.rectTransform.anchoredPosition = new Vector2(Mathf.Sin(elapsed * 21f) * shake, 0f);
+            if (vignette != null)
+                vignette.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.40f, 0.95f, capture));
+            if (shadowIvy != null)
+            {
+                float revealShadow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 2.65f, elapsed));
+                shadowIvy.color = new Color(1f, 1f, 1f, revealShadow * 0.94f);
+                shadowIvy.rectTransform.anchoredPosition = new Vector2(-22f * revealShadow, -30f + 30f * revealShadow);
+            }
+            if (corruption != null)
+            {
+                float spread = Mathf.InverseLerp(1.0f, captureDuration, elapsed);
+                int frame = Mathf.Clamp(Mathf.FloorToInt(spread * _badCorruptionFrames.Length), 0, _badCorruptionFrames.Length - 1);
+                if (_badCorruptionFrames[frame] != null)
+                    corruption.sprite = _badCorruptionFrames[frame];
+                corruption.color = new Color(0.63f, 0.51f, 0.72f, Mathf.Clamp01(spread * 2.5f));
+            }
             yield return null;
         }
-        ShowTitle(panel, "LOST IN THE DARKNESS", "BAD ENDING", "The forest remembers every light it has swallowed.");
-        MakeButton(panel, "Try Again", new Vector2(-190f, 95f), Retry);
-        MakeButton(panel, "Main Menu", new Vector2(190f, 95f), MainMenu);
+        portrait.rectTransform.anchoredPosition = Vector2.zero;
+        portrait.color = new Color(0.43f, 0.34f, 0.49f);
+        if (shadowIvy != null)
+            shadowIvy.color = new Color(1f, 1f, 1f, 0.94f);
+        if (corruption != null)
+        {
+            corruption.sprite = _badCorruptionFrames[_badCorruptionFrames.Length - 1];
+            corruption.color = new Color(0.63f, 0.51f, 0.72f, 1f);
+        }
+        if (vignette != null)
+            vignette.color = new Color(1f, 1f, 1f, 0.95f);
+        StartCoroutine(IdleBadTendrils(panel, tendrils, elapsed));
+
+        GameObject result = new GameObject("Bad ending result", typeof(RectTransform), typeof(CanvasGroup));
+        result.transform.SetParent(panel, false);
+        Stretch((RectTransform)result.transform);
+        CanvasGroup group = result.GetComponent<CanvasGroup>();
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = false;
+        ShowTitle(result.transform, "LOST IN THE DARKNESS", "BAD ENDING", "The forest remembers every light it has swallowed.");
+        MakeButton(result.transform, "Try Again", new Vector2(-190f, 95f), Retry);
+        MakeButton(result.transform, "Main Menu", new Vector2(190f, 95f), MainMenu);
+        float reveal = 0f;
+        while (reveal < 0.85f)
+        {
+            reveal += Time.unscaledDeltaTime;
+            group.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(reveal / 0.85f));
+            yield return null;
+        }
+        group.alpha = 1f;
+        group.interactable = true;
+        group.blocksRaycasts = true;
+    }
+
+    private sealed class BadTendril
+    {
+        public Image Visual;
+        public float Side;
+        public float Delay;
+        public float Duration;
+        public float Angle;
+        public float Opacity;
+        public int Phase;
+        public bool Invert;
+    }
+
+    private BadTendril MakeBadTendril(Transform panel, bool right, float y, float length, float thickness, float angle, float delay, float duration, float opacity, int phase, bool invert, float width, float height)
+    {
+        Sprite sprite = _badRootFrames != null && _badRootFrames.Length > 0 ? _badRootFrames[0] : _darknessLeft;
+        float side = right ? -1f : 1f;
+        Image visual = PurificationUI.MakeImage("Creeping forest root", panel, new Vector2(right ? 1f : 0f, y), Vector2.zero, new Vector2(width * length, height * thickness), sprite, Color.clear);
+        visual.rectTransform.pivot = new Vector2(0f, 0.5f);
+        visual.rectTransform.anchoredPosition = new Vector2(-side * 17f, 0f);
+        visual.rectTransform.localScale = new Vector3(side * 0.01f, invert ? -1f : 1f, 1f);
+        visual.preserveAspect = false;
+        visual.raycastTarget = false;
+        return new BadTendril { Visual = visual, Side = side, Delay = delay, Duration = duration, Angle = angle, Opacity = opacity, Phase = phase, Invert = invert };
+    }
+
+    private void AnimateBadTendrils(List<BadTendril> tendrils, float elapsed)
+    {
+        foreach (BadTendril tendril in tendrils)
+        {
+            if (tendril.Visual == null)
+                continue;
+            float raw = Mathf.Clamp01((elapsed - tendril.Delay) / tendril.Duration);
+            float growth = Mathf.SmoothStep(0f, 1f, raw);
+            float breath = Mathf.Sin(elapsed * 2.3f + tendril.Phase * 0.69f);
+            float twist = Mathf.Sin(elapsed * 1.7f + tendril.Phase * 0.83f);
+            RectTransform rect = tendril.Visual.rectTransform;
+            rect.localScale = new Vector3(tendril.Side * Mathf.Max(0.01f, growth) * (1f + breath * 0.035f), (tendril.Invert ? -1f : 1f) * Mathf.Lerp(0.78f, 1f, growth) * (1f + twist * 0.045f), 1f);
+            rect.localRotation = Quaternion.Euler(0f, 0f, tendril.Side * (tendril.Angle + 5f * twist));
+            tendril.Visual.color = new Color(1f, 1f, 1f, tendril.Opacity * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(raw * 3f)));
+            if (_badRootFrames != null && _badRootFrames.Length > 0)
+            {
+                int frame = (Mathf.FloorToInt(elapsed * 10f) + tendril.Phase) % _badRootFrames.Length;
+                Sprite sprite = _badRootFrames[frame];
+                if (sprite != null && tendril.Visual.sprite != sprite)
+                    tendril.Visual.sprite = sprite;
+            }
+        }
+    }
+
+    private IEnumerator IdleBadTendrils(Transform panel, List<BadTendril> tendrils, float elapsed)
+    {
+        while (panel != null && panel.gameObject.activeInHierarchy)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            AnimateBadTendrils(tendrils, elapsed);
+            yield return null;
+        }
     }
 
     private void ShowGoodPanel()
@@ -319,12 +579,10 @@ public class Zone32EndingController : MonoBehaviour
         }
         else
         {
-            Image phoebe = PurificationUI.MakeImage("Phoebe", panel, new Vector2(0.5f, 0.5f), new Vector2(-240f, 55f), new Vector2(670f, 760f), _phoebeHappy, Color.white);
+            Image phoebe = PurificationUI.MakeImage("Phoebe", panel, new Vector2(0.5f, 0.5f), new Vector2(0f, 55f), new Vector2(670f, 760f), _phoebeWorried, Color.white);
             phoebe.preserveAspect = true;
-            Image ivy = PurificationUI.MakeImage("Ivy", panel, new Vector2(0.5f, 0.5f), new Vector2(240f, 55f), new Vector2(670f, 760f), _normalPortrait, Color.white);
-            ivy.preserveAspect = true;
         }
-        ShowTitle(panel, "A LIGHT IN THE DARKNESS", "GOOD ENDING", "Even in the darkest forest, a little light was enough to bring them home.");
+        ShowTitle(panel, "A LIGHT IN THE DARKNESS", "GOOD ENDING", "Ivy found peace, and the forest found its dawn.");
         MakeButton(panel, "Main Menu", new Vector2(0f, 95f), MainMenu);
     }
 
