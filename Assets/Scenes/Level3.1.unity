@@ -10193,6 +10193,7 @@ MonoBehaviour:
   _memory5MaximumRedAlpha: 0.55
   _memory5FaultTextDuration: 1.5
   _holdBlackAfterMemory5: 1
+  _nextSceneName: Level3.2
   _audioDirector: {fileID: 899957796}
   _chibiDirector: {fileID: 1508029078}
   _speakerName: {fileID: 916271473}

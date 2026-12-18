@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -81,6 +82,9 @@ public class Zone31VNController : MonoBehaviour
     [SerializeField] private float _memory5MaximumRedAlpha = 0.55f;
     [SerializeField] private float _memory5FaultTextDuration = 1.5f;
     [SerializeField] private bool _holdBlackAfterMemory5 = true;
+
+    [Header("Scene Transition")]
+    [SerializeField] private string _nextSceneName;
 
     [Header("Memory 5 Audio")]
     [SerializeField] private Zone31AudioDirector _audioDirector;
@@ -388,6 +392,20 @@ public IEnumerator PlayMemory(int index)
             _rootGroup.blocksRaycasts = true;
             _rootGroup.interactable = false;
             SetFadeAlpha(1f);
+
+            if (string.IsNullOrWhiteSpace(_nextSceneName))
+            {
+                Debug.LogError("Zone31VN: Next Scene Name is empty. Assign the Zone 3.2 scene name in Inspector.", this);
+            }
+            else if (Application.CanStreamedLevelBeLoaded(_nextSceneName))
+            {
+                SceneManager.LoadScene(_nextSceneName);
+                yield break;
+            }
+            else
+            {
+                Debug.LogError("Zone31VN: Scene '" + _nextSceneName + "' is not included in the active Build Profile or its name is incorrect.", this);
+            }
         }
         else
         {

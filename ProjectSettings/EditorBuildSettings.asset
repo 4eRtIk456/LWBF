@@ -26,6 +26,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Level3.1.unity
     guid: f96501a22ab8b44888654e1b531d5153
+  - enabled: 1
+    path: Assets/Scenes/Level3.2.unity
+    guid: d4a5dcbbc9395a9cb8dd04e806100592
   - enabled: 0
     path: Assets/Scenes/PhoebeHouseInterior.unity
     guid: ae92ef69d91994757abaa58246d07fe2
